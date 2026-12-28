@@ -32,7 +32,7 @@ drop policy if exists "members add lead notes" on public.lead_notes;
 create policy "members add lead notes" on public.lead_notes
 for insert to authenticated with check (
   public.is_tenant_member(tenant_id)
-  and exists (select 1 from public.leads l where l.id = lead_id and l.tenant_id = tenant_id)
+  and exists (select 1 from public.leads l where l.id = lead_id and l.tenant_id = lead_notes.tenant_id)
   and author_user_id = auth.uid()
 );
 
