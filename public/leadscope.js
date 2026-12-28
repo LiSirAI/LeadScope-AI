@@ -14,6 +14,7 @@
   let heartbeatTimer = null;
 
   const endpoint = new URL("/api/track", script.src).toString();
+  const withdrawalEndpoint = new URL("/api/track/withdraw", script.src).toString();
   const visitorStorageKey = "leadscope_visitor";
   const sessionStorageKey = "leadscope_session";
 
@@ -153,10 +154,36 @@
     }
 
     if (event.detail?.granted === false) {
-      // Stop first so withdrawing consent never sends a final tracking request.
+      // Capture the current identifiers only to erase this visitor's stored analytics history.
+      let anonymousId = null;
+      let sessionId = null;
+      try {
+        anonymousId = window.localStorage.getItem(visitorStorageKey);
+        sessionId = window.sessionStorage.getItem(sessionStorageKey);
+      } catch {
+        // Storage may be unavailable in strict privacy modes.
+      }
+
+      // Stop all tracking before sending the separate deletion request.
       started = false;
       stopActiveClock(false);
       window.LeadScopeAI = undefined;
+
+      if (anonymousId && sessionId) {
+        try {
+          fetch(withdrawalEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ siteKey, anonymousId, sessionId }),
+            keepalive: true
+          }).catch(() => {
+            // The configured retention period remains a fallback if the browser is offline.
+          });
+        } catch {
+          // A privacy request must never interrupt the host website.
+        }
+      }
+
       try {
         window.localStorage.removeItem(visitorStorageKey);
         window.sessionStorage.removeItem(sessionStorageKey);
