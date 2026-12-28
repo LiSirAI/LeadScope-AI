@@ -1,31 +1,172 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createWorkspace, signOut } from "@/app/actions";
 
-export default async function Home({searchParams}:{searchParams:Promise<{error?:string;created?:string;password_updated?:string}>}) {
- const params=await searchParams;
- const supabase=await createClient();
- const {data:{user}}=await supabase.auth.getUser();
- if(!user) redirect("/login");
+type Membership = {
+  tenant_id: string;
+  role: string;
+};
 
- const {data:memberships}=await supabase.from("tenant_members").select("tenant_id,role").eq("user_id",user.id);
- const ids=(memberships??[]).map((m:any)=>m.tenant_id);
- const {data:tenants}=ids.length ? await supabase.from("tenants").select("id,name,created_at").in("id",ids).order("created_at",{ascending:true}) : {data:[] as any[]};
+type Tenant = {
+  id: string;
+  name: string;
+  created_at: string;
+};
 
- return <main className="dashboard">
- <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
- <section className="content">
- <p className="eyebrow">YOUR GROWTH COMMAND CENTER</p>
- <h1>{tenants?.length ? "Your workspaces" : "Set up your workspace"}</h1>
- <p className="muted">Understand where visitors come from, what they do, and which journeys lead to real business outcomes.</p>
- {params.error&&<p className="notice error">{params.error}</p>}
- {params.created&&<p className="notice success">Workspace created and saved successfully.</p>}
- {params.password_updated&&<p className="notice success">Your password has been updated.</p>}
- {tenants?.length ? <div className="workspace-grid">{tenants.map((t:any)=><article className="workspace-card" key={t.id}><span className="eyebrow">WORKSPACE</span><h2>{t.name}</h2><p className="muted">Role: {(memberships??[]).find((m:any)=>m.tenant_id===t.id)?.role??"member"}</p><p className="fineprint">Workspace ID: {t.id}</p></article>)}</div> :
- <section className="setup-card"><div className="brand-mark large">⌘</div><h2>Create your business workspace</h2><p className="muted">Your business data will be separated from every other workspace.</p>
- <form action={createWorkspace} className="form"><label>Business or workspace name<input name="name" required minLength={2} maxLength={80} placeholder="e.g. Acme Marketing"/></label><button className="primary">Create workspace <span>↗</span></button></form>
- </section>}
- <div className="privacy-note"><strong>Privacy-first analytics</strong><p className="muted">LeadScope AI is being built around data minimisation, tenant isolation and consent-aware tracking. Visitor tracking is not active until a website source and appropriate privacy controls are configured.</p></div>
- </section></main>;
+type HomeProps = {
+  searchParams: Promise<{
+    error?: string;
+    created?: string;
+    password_updated?: string;
+  }>;
+};
+
+export default async function Home({ searchParams }: HomeProps) {
+  const params = await searchParams;
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: membershipData } = await supabase
+    .from("tenant_members")
+    .select("tenant_id,role")
+    .eq("user_id", user.id);
+
+  const memberships: Membership[] =
+    (membershipData ?? []) as Membership[];
+
+  const ids = memberships.map((membership) => membership.tenant_id);
+
+  let tenants: Tenant[] = [];
+
+  if (ids.length > 0) {
+    const { data: tenantData } = await supabase
+      .from("tenants")
+      .select("id,name,created_at")
+      .in("id", ids)
+      .order("created_at", { ascending: true });
+
+    tenants = (tenantData ?? []) as Tenant[];
+  }
+
+  return (
+    <main className="dashboard">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">⌘</span>
+          <strong>
+            LeadScope <i>AI</i>
+          </strong>
+        </div>
+
+        <div className="user-area">
+          <span>{user.email}</span>
+          <form action={signOut}>
+            <button className="ghost-button">Sign out</button>
+          </form>
+        </div>
+      </header>
+
+      <section className="content">
+        <p className="eyebrow">YOUR GROWTH COMMAND CENTER</p>
+
+        <h1>
+          {tenants.length > 0
+            ? "Your workspaces"
+            : "Set up your workspace"}
+        </h1>
+
+        <p className="muted">
+          Understand where visitors come from, what they do, and
+          which journeys lead to real business outcomes.
+        </p>
+
+        {params.error && (
+          <p className="notice error">{params.error}</p>
+        )}
+
+        {params.created && (
+          <p className="notice success">
+            Workspace created and saved successfully.
+          </p>
+        )}
+
+        {params.password_updated && (
+          <p className="notice success">
+            Your password has been updated.
+          </p>
+        )}
+
+        {tenants.length > 0 ? (
+          <div className="workspace-grid">
+            {tenants.map((tenant) => (
+              <article
+                className="workspace-card"
+                key={tenant.id}
+              >
+                <span className="eyebrow">WORKSPACE</span>
+                <h2>{tenant.name}</h2>
+
+                <p className="muted">
+                  Role:{" "}
+                  {memberships.find(
+                    (membership) =>
+                      membership.tenant_id === tenant.id
+                  )?.role ?? "member"}
+                </p>
+
+                <p className="fineprint">
+                  Workspace ID: {tenant.id}
+                </p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <section className="setup-card">
+            <div className="brand-mark large">⌘</div>
+
+            <h2>Create your business workspace</h2>
+
+            <p className="muted">
+              Your business data will be separated from every
+              other workspace.
+            </p>
+
+            <form action={createWorkspace} className="form">
+              <label>
+                Business or workspace name
+                <input
+                  name="name"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  placeholder="e.g. Acme Marketing"
+                />
+              </label>
+
+              <button className="primary">
+                Create workspace <span>↗</span>
+              </button>
+            </form>
+          </section>
+        )}
+
+        <div className="privacy-note">
+          <strong>Privacy-first analytics</strong>
+          <p className="muted">
+            LeadScope AI is being built around data minimisation,
+            tenant isolation and consent-aware tracking. Visitor
+            tracking is not active until a website source and
+            appropriate privacy controls are configured.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
 }
