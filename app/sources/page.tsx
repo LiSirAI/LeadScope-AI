@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { createWebsiteStore, signOut } from "@/app/actions";
+import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
 
 type Membership = { tenant_id: string; role: string };
 type Tenant = { id: string; name: string };
@@ -18,7 +18,7 @@ type WebsiteStore = {
 };
 
 type SourcesProps = {
-  searchParams: Promise<{ error?: string; created?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; updated?: string }>;
 };
 
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
@@ -93,6 +93,9 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         {params.created && (
           <p className="notice success">Website source created successfully.</p>
         )}
+        {params.updated && (
+          <p className="notice success">Tracking {params.updated}.</p>
+        )}
 
         {tenants.length === 0 ? (
           <section className="setup-card">
@@ -163,9 +166,26 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <span>Public source ID</span>
                     <code>{store.public_key}</code>
                   </div>
+                  <div className="tracking-install">
+                    <strong>Install code</strong>
+                    <pre>{`<script src="https://leadscopeai.netlify.app/leadscope.js" data-site-key="${store.public_key}"></script>`}</pre>
+                    <p className="fineprint">
+                      After your cookie/analytics banner records a visitor's choice, dispatch
+                      <code> leadscope:consent </code> with <code>{'{ granted: true }'}</code>
+                      when accepted, or <code>{'{ granted: false }'}</code> when declined.
+                      The script does not read or write visitor storage before consent.
+                    </p>
+                  </div>
+                  <form action={setWebsiteTracking} className="tracking-toggle">
+                    <input type="hidden" name="store_id" value={store.id} />
+                    <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
+                    <button className={store.tracking_enabled ? "ghost-button" : "primary"} type="submit">
+                      {store.tracking_enabled ? "Disable tracking" : "Enable tracking"}
+                    </button>
+                  </form>
                   <p className="fineprint">
-                    Source ID identifies this website; it is not a secret API key.
-                    Tracking stays off until the collection endpoint and privacy checks are deployed.
+                    Only enable tracking after the consent event is correctly connected on your website.
+                    Do not collect insurance application details, health information, payment data, or other sensitive personal data.
                   </p>
                 </article>
               ))}
