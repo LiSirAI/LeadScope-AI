@@ -322,7 +322,7 @@ begin
   if p_estimated_value is not null and (
     p_estimated_value < 0
     or p_estimated_value > 1000000000
-    or coalesce(p_currency, '') !~ '^[A-Z]{3}
+    or coalesce(p_currency, '') !~ '^[A-Z]{3}$'
   ) then
     raise exception 'Invalid conversion amount or currency';
   end if;
