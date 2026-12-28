@@ -69,6 +69,7 @@ export default async function Home({ searchParams }: HomeProps) {
         </div>
 
         <div className="user-area">
+          <Link href="/analytics">Analytics</Link>
           <Link href="/sources">Website sources</Link>
           <span>{user.email}</span>
           <form action={signOut}>
