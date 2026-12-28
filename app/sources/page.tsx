@@ -118,7 +118,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
             <Link className="action-link" href="/">Return to dashboard ↗</Link>
           </section>
         ) : (
-          <section className="setup-card">
+          <section className="setup-card" id="add-website">
             <h2>Add a website</h2>
             <p className="muted">
               Enter the website name and domain, for example example.com.
@@ -154,13 +154,14 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           </div>
 
           {stores.length === 0 ? (
-            <div className="empty-state">
+            <div className="empty-state" id="install-code">
               <h3>No registered website to configure</h3>
-              <p className="muted">First add a website above. Once saved, its tracking installation code and tracking on/off switch will appear here automatically.</p>
+              <p className="muted" id="connect-consent">First add a website above. Once saved, its tracking installation code and tracking on/off switch will appear here automatically.</p>
+              <p className="muted" id="tracking-control">After adding a website, its tracking controls will appear here. Tracking stays OFF until you enable it.</p>
             </div>
           ) : (
             <div className="source-grid">
-              {stores.map((store) => (
+              {stores.map((store, index) => (
                 <article className="source-card" key={store.id}>
                   <div className="source-card-top">
                     <div>
@@ -180,17 +181,17 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <span>Public source ID</span>
                     <code>{store.public_key}</code>
                   </div>
-                  <div className="tracking-install">
+                  <div className="tracking-install" id={index === 0 ? "install-code" : undefined}>
                     <strong>1 · INSTALL CODE</strong>
                     <pre>{`<script src="https://leadscopeai.netlify.app/leadscope.js" data-site-key="${store.public_key}"></script>`}</pre>
-                    <p className="fineprint">
+                    <p className="fineprint" id={index === 0 ? "connect-consent" : undefined}>
                       After your cookie/analytics banner records a visitor&apos;s choice, dispatch
                       <code> leadscope:consent </code> with <code>{'{ granted: true }'}</code>
                       when accepted, or <code>{'{ granted: false }'}</code> when declined.
                       The script does not read or write visitor storage before consent.
                     </p>
                   </div>
-                  <div className="tracking-control-panel" id="tracking-control"><strong>2 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: {store.consent_required ? "YES" : "NO"}</p>
+                  <div className="tracking-control-panel" id={index === 0 ? "tracking-control" : undefined}><strong>2 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: {store.consent_required ? "YES" : "NO"}</p>
                   <form action={setWebsiteTracking} className="tracking-toggle">
                     <input type="hidden" name="store_id" value={store.id} />
                     <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
