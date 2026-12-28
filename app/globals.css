@@ -54,3 +54,15 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 .trend-chart-wrap{width:100%;overflow:hidden}.trend-chart{display:block;width:100%;height:auto;overflow:visible}.chart-gridline{stroke:rgba(255,255,255,.09);stroke-width:1;stroke-dasharray:4 5}.chart-area{fill:rgba(76,229,242,.12)}.chart-line{fill:none;stroke:var(--cyan);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.chart-dot{fill:var(--cyan);stroke:#0c1523;stroke-width:2}.chart-axis-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;padding:0 12px}
 .breakdown-panel{margin-top:0}.breakdown-list{display:grid;gap:16px}.breakdown-row{display:grid;gap:7px}.breakdown-label{display:flex;justify-content:space-between;gap:12px;font-size:12px}.breakdown-label span{color:#dce7f5;overflow-wrap:anywhere}.breakdown-label strong{color:var(--muted);font-variant-numeric:tabular-nums}.breakdown-track{height:7px;border-radius:99px;background:#26364b;overflow:hidden}.breakdown-track span{display:block;height:100%;border-radius:99px;background:var(--cyan)}.analytics-empty{font-size:12px;margin:18px 0}
 @media(max-width:680px){.analytics-two-column{grid-template-columns:1fr}.chart-panel,.breakdown-panel{padding:16px}}
+
+
+/* Phase 5 CRM */
+.lead-list { display: grid; gap: 16px; }
+.lead-card { margin: 0; }
+.lead-card .section-heading { align-items: flex-start; }
+.lead-card .section-heading h3 { margin: 0 0 6px; }
+.lead-card details { border-top: 1px solid var(--border, #e5e7eb); margin-top: 14px; padding-top: 12px; }
+.lead-card summary { cursor: pointer; font-weight: 600; }
+.lead-notes { display: grid; gap: 10px; padding-top: 12px; }
+.lead-notes > p { background: var(--surface, #f8fafc); border-radius: 10px; padding: 10px 12px; margin: 0; white-space: pre-wrap; }
+.lead-notes > p span { color: var(--muted, #64748b); font-size: 12px; }
