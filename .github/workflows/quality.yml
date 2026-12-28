@@ -22,6 +22,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
       NEXT_PUBLIC_SITE_URL: https://example.com
     steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
       - name: Checkout
         uses: actions/checkout@v4
         with:
