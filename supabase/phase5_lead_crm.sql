@@ -5,14 +5,51 @@ language sql
 stable
 security definer
 set search_path = pg_catalog
-as $$
+as $
   select exists (
     select 1
     from public.tenant_members tm
     where tm.tenant_id = check_tenant
       and tm.user_id = auth.uid()
   );
-$$;
+$;
+
+-- Harden workspace creation against search_path object shadowing.
+create or replace function public.create_workspace_for_current_user(workspace_name text)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $
+declare
+  current_user_id uuid;
+  new_tenant_id uuid;
+  cleaned_name text;
+begin
+  current_user_id := auth.uid();
+  if current_user_id is null then
+    raise exception 'You must be signed in to create a workspace'
+      using errcode = '42501';
+  end if;
+
+  cleaned_name := trim(workspace_name);
+  if cleaned_name is null or length(cleaned_name) < 2 or length(cleaned_name) > 80 then
+    raise exception 'Workspace name must be between 2 and 80 characters';
+  end if;
+
+  insert into public.tenants (name, created_by)
+  values (cleaned_name, current_user_id)
+  returning id into new_tenant_id;
+
+  insert into public.tenant_members (tenant_id, user_id, role)
+  values (new_tenant_id, current_user_id, 'owner');
+
+  return new_tenant_id;
+end;
+$;
+
+revoke all on function public.create_workspace_for_current_user(text) from public, anon;
+grant execute on function public.create_workspace_for_current_user(text) to authenticated;
 
 -- LeadScope AI Phase 5: lead capture, CRM notes and conversion recording.
 -- Apply this complete migration once in Supabase SQL Editor.
