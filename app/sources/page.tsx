@@ -97,7 +97,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <section className="setup-card tracking-overview">
           <h2>Tracking installation &amp; controls</h2>
           <p className="muted">After a website is registered, its card below displays the installation snippet, consent requirements, current tracking status, and Enable/Disable control.</p>
-          <div className="tracking-overview-steps"><span>1. Add website</span><span>2. Copy install code</span><span>3. Connect consent</span><span>4. Enable tracking</span></div>
+          <nav className="tracking-overview-steps" aria-label="Website tracking setup steps"><Link className="tracking-step-link" href="#add-website">1. Add website <span>↓</span></Link><Link className="tracking-step-link" href="#install-code">2. Copy install code <span>↓</span></Link><Link className="tracking-step-link" href="#connect-consent">3. Connect consent <span>↓</span></Link><Link className="tracking-step-link" href="#tracking-control">4. Enable tracking <span>↓</span></Link></nav>
         </section>
 
         {(membershipError || tenantError || storeError) && (
@@ -190,7 +190,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                       The script does not read or write visitor storage before consent.
                     </p>
                   </div>
-                  <div className="tracking-control-panel"><strong>2 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: {store.consent_required ? "YES" : "NO"}</p>
+                  <div className="tracking-control-panel" id="tracking-control"><strong>2 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: {store.consent_required ? "YES" : "NO"}</p>
                   <form action={setWebsiteTracking} className="tracking-toggle">
                     <input type="hidden" name="store_id" value={store.id} />
                     <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
