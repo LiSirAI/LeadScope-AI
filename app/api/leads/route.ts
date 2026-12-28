@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
-  const { data, error } = await supabase.rpc("capture_public_lead", {
+  const { error } = await supabase.rpc("capture_public_lead", {
     p_public_key: publicKey,
     p_name: name || null,
     p_email: email,
