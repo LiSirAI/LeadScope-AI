@@ -28,7 +28,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
   if (!user) redirect("/login");
 
-  const { data: membershipData } = await supabase
+  const { data: membershipData, error: membershipError } = await supabase
     .from("tenant_members")
     .select("tenant_id,role")
     .eq("user_id", user.id);
@@ -38,17 +38,20 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
   let tenants: Tenant[] = [];
   let stores: WebsiteStore[] = [];
+  let tenantError: string | null = null;
+  let storeError: string | null = null;
 
   if (tenantIds.length > 0) {
-    const { data: tenantData } = await supabase
+    const { data: tenantData, error: tenantQueryError } = await supabase
       .from("tenants")
       .select("id,name")
       .in("id", tenantIds)
       .order("name");
 
     tenants = (tenantData ?? []) as Tenant[];
+    tenantError = tenantQueryError?.message ?? null;
 
-    const { data: storeData } = await supabase
+    const { data: storeData, error: storeQueryError } = await supabase
       .from("stores")
       .select("id,tenant_id,platform,name,domain,public_key,tracking_enabled,consent_required,created_at")
       .in("tenant_id", tenantIds)
@@ -56,6 +59,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
       .order("created_at", { ascending: false });
 
     stores = (storeData ?? []) as WebsiteStore[];
+    storeError = storeQueryError?.message ?? null;
   }
 
   return (
@@ -82,6 +86,9 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           Registration does not start visitor tracking.
         </p>
 
+        {(membershipError || tenantError || storeError) && (
+          <p className="notice error">Data loading error: {membershipError?.message ?? tenantError ?? storeError}</p>
+        )}
         {params.error && <p className="notice error">{params.error}</p>}
         {params.created && (
           <p className="notice success">Website source created successfully.</p>
