@@ -171,8 +171,11 @@ grant execute on function public.erase_visitor_data(uuid,uuid) to authenticated;
 -- Workspace creation also uses invoker rights and narrowly scoped RLS.
 grant insert on public.tenants, public.tenant_members to authenticated;
 drop policy if exists "workspace creators can read their new workspace" on public.tenants;
-create policy "workspace creators can read their new workspace" on public.tenants
-for select to authenticated using (created_by=(select auth.uid()));
+drop policy if exists "members read tenants" on public.tenants;
+drop policy if exists "members and creators read tenants" on public.tenants;
+create policy "members and creators read tenants" on public.tenants
+for select to authenticated
+using (public.is_tenant_member(id) or created_by=(select auth.uid()));
 drop policy if exists "users create own workspaces" on public.tenants;
 create policy "users create own workspaces" on public.tenants
 for insert to authenticated with check (created_by=(select auth.uid()));
