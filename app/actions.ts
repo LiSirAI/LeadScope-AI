@@ -189,6 +189,20 @@ export async function addLeadNote(formData: FormData) {
   redirect("/leads?note_added=1");
 }
 
+export async function eraseLeadPersonalData(formData: FormData) {
+  const leadId = value(formData, "lead_id");
+  const confirmation = value(formData, "confirm");
+  if (!/^[0-9a-f-]{36}$/i.test(leadId) || confirmation !== "erase") {
+    redirect("/leads?error=Confirm%20permanent%20personal%20data%20erasure");
+  }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase.rpc("erase_lead_personal_data", { p_lead_id: leadId });
+  if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
+  redirect("/leads?erased=1");
+}
+
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   const supabase = await createClient();
