@@ -45,3 +45,12 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 .consent-code-card{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0b1522}
 .consent-code-card pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;padding:12px;border-radius:8px;background:#020812;color:var(--cyan);font-size:11px;line-height:1.6}
 #add-website,#install-code,#connect-consent,#tracking-control{scroll-margin-top:24px}
+
+
+/* Analytics charts and real-data breakdowns */
+.analytics-two-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.chart-panel,.breakdown-panel{min-width:0;border:1px solid var(--line);border-radius:16px;background:linear-gradient(145deg,#111e30,#0c1523);padding:20px}
+.chart-summary{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.chart-summary strong{font-size:27px;color:#edf4ff}.chart-summary span{font-size:11px;color:var(--muted)}
+.trend-chart-wrap{width:100%;overflow:hidden}.trend-chart{display:block;width:100%;height:auto;overflow:visible}.chart-gridline{stroke:rgba(255,255,255,.09);stroke-width:1;stroke-dasharray:4 5}.chart-area{fill:rgba(76,229,242,.12)}.chart-line{fill:none;stroke:var(--cyan);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.chart-dot{fill:var(--cyan);stroke:#0c1523;stroke-width:2}.chart-axis-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;padding:0 12px}
+.breakdown-panel{margin-top:0}.breakdown-list{display:grid;gap:16px}.breakdown-row{display:grid;gap:7px}.breakdown-label{display:flex;justify-content:space-between;gap:12px;font-size:12px}.breakdown-label span{color:#dce7f5;overflow-wrap:anywhere}.breakdown-label strong{color:var(--muted);font-variant-numeric:tabular-nums}.breakdown-track{height:7px;border-radius:99px;background:#26364b;overflow:hidden}.breakdown-track span{display:block;height:100%;border-radius:99px;background:var(--cyan)}.analytics-empty{font-size:12px;margin:18px 0}
+@media(max-width:680px){.analytics-two-column{grid-template-columns:1fr}.chart-panel,.breakdown-panel{padding:16px}}
