@@ -15,21 +15,34 @@ type TrackPayload = {
   consentGranted?: boolean;
 };
 
+function corsHeaders(origin: string | null) {
+  return {
+    ...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin"
+  };
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
+}
+
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
   if (!origin) {
-    return NextResponse.json({ error: "Missing website origin" }, { status: 400 });
+    return NextResponse.json({ error: "Missing website origin" }, { status: 400, headers: corsHeaders(origin) });
   }
 
   let payload: TrackPayload;
   try {
     const raw = await request.text();
     if (raw.length > 5000) {
-      return NextResponse.json({ error: "Request too large" }, { status: 413 });
+      return NextResponse.json({ error: "Request too large" }, { status: 413, headers: corsHeaders(origin) });
     }
     payload = JSON.parse(raw) as TrackPayload;
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers: corsHeaders(origin) });
   }
 
   const siteKey = payload.siteKey ?? "";
@@ -47,7 +60,7 @@ export async function POST(request: NextRequest) {
     !payload.pagePath.startsWith("/") ||
     payload.pagePath.length > 500
   ) {
-    return NextResponse.json({ error: "Invalid tracking payload" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid tracking payload" }, { status: 400, headers: corsHeaders(origin) });
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -56,7 +69,7 @@ export async function POST(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !publishableKey) {
-    return NextResponse.json({ error: "Tracking service is not configured" }, { status: 503 });
+    return NextResponse.json({ error: "Tracking service is not configured" }, { status: 503, headers: corsHeaders(origin) });
   }
 
   const forwardedIp = request.headers.get("x-nf-client-connection-ip") ??
@@ -84,10 +97,10 @@ export async function POST(request: NextRequest) {
   if (error) {
     const status = error.code === "42501" ? 403 :
       error.code === "54000" ? 429 : 400;
-    return NextResponse.json({ error: error.message }, { status });
+    return NextResponse.json({ error: error.message }, { status, headers: corsHeaders(origin) });
   }
 
   return NextResponse.json(data ?? { accepted: true }, {
-    headers: { "Cache-Control": "no-store" }
+    headers: { "Cache-Control": "no-store", ...corsHeaders(origin) }
   });
 }
