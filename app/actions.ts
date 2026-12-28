@@ -64,6 +64,32 @@ export async function createWorkspace(formData: FormData) {
   redirect("/?created=1");
 }
 
+export async function createWebsiteStore(formData: FormData) {
+  const tenantId = value(formData, "tenant_id");
+  const name = value(formData, "name");
+  const domain = value(formData, "domain");
+
+  if (!tenantId || name.length < 2 || name.length > 100 || !domain) {
+    redirect("/sources?error=Please%20complete%20all%20website%20fields");
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("create_website_store", {
+    p_tenant_id: tenantId,
+    p_name: name,
+    p_domain: domain
+  });
+
+  if (error) {
+    redirect(`/sources?error=${encodeURIComponent(error.message)}`);
+  }
+
+  redirect("/sources?created=1");
+}
+
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   const supabase = await createClient();
