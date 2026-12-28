@@ -171,6 +171,7 @@
     else startActiveClock();
   });
   window.addEventListener("pagehide", () => stopActiveClock());
+  window.addEventListener("pageshow", () => startActiveClock());
 
   window.addEventListener("popstate", trackCurrentPage);
   window.addEventListener("hashchange", trackCurrentPage);
