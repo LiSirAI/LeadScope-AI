@@ -90,12 +90,18 @@
 
   window.addEventListener("leadscope:consent", (event) => {
     if (event.detail?.granted === true && !started) {
-      started = true;
-      const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
-      const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
-      window.LeadScopeAI = { getContext: () => started ? { visitorId: anonymousId, sessionId } : null };
-      lastPath = location.pathname + location.search;
-      send("page_view", location.pathname);
+      try {
+        const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
+        const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
+        started = true;
+        window.LeadScopeAI = { getContext: () => started ? { visitorId: anonymousId, sessionId } : null };
+        lastPath = location.pathname + location.search;
+        send("page_view", location.pathname);
+      } catch {
+        // Storage can be blocked by browser privacy settings; never disrupt the host site.
+        started = false;
+        window.LeadScopeAI = undefined;
+      }
     }
 
     if (event.detail?.granted === false) {
