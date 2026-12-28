@@ -1,6 +1,6 @@
 /* LeadScope AI website tracker.
- * No cookies or storage are accessed until explicit consent is granted.
- * The host website must dispatch: window.dispatchEvent(new CustomEvent("leadscope:consent", { detail: { granted: true } }))
+ * Storage and tracking start only after explicit visitor consent.
+ * The host website must dispatch leadscope:consent with { granted: true|false }.
  */
 (() => {
   const script = document.currentScript;
@@ -8,67 +8,123 @@
   if (!siteKey) return;
 
   let started = false;
+  let lastPath = location.pathname + location.search;
   const endpoint = new URL("/api/track", script.src).toString();
+  const visitorStorageKey = "leadscope_visitor";
+  const sessionStorageKey = "leadscope_session";
 
-  const readOrCreate = (key, make) => {
-    let value = sessionStorage.getItem(key);
+  const createId = () => {
+    if (crypto?.randomUUID) return crypto.randomUUID();
+    return "ls-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  };
+
+  const readOrCreate = (storage, key, make) => {
+    let value = storage.getItem(key);
     if (!value) {
       value = make();
-      sessionStorage.setItem(key, value);
+      storage.setItem(key, value);
     }
     return value;
   };
 
-  const send = async (eventType) => {
+  const attribution = () => {
+    const params = new URLSearchParams(location.search);
+    const utmSource = params.get("utm_source");
+    const utmMedium = params.get("utm_medium");
+    const utmCampaign = params.get("utm_campaign");
+    let source = utmSource;
+    let medium = utmMedium;
+
+    if (!source && document.referrer) {
+      try {
+        const referrer = new URL(document.referrer);
+        if (referrer.hostname && referrer.hostname !== location.hostname) {
+          source = referrer.hostname;
+          medium = medium || "referral";
+        }
+      } catch {
+        // Ignore malformed referrer values.
+      }
+    }
+
+    return { source, medium, campaign: utmCampaign };
+  };
+
+  const send = async (eventType, pagePath = location.pathname) => {
     if (!started) return;
     try {
-      const anonymousId = readOrCreate("leadscope_visitor", () =>
-        "ls-" + crypto.randomUUID()
-      );
-      const sessionId = readOrCreate("leadscope_session", () => crypto.randomUUID());
-      const params = new URLSearchParams(location.search);
-      const payload = {
-        siteKey,
-        anonymousId,
-        sessionId,
-        eventType,
-        pagePath: location.pathname,
-        source: params.get("utm_source"),
-        medium: params.get("utm_medium"),
-        campaign: params.get("utm_campaign"),
-        consentGranted: true
-      };
+      // These identifiers are accessed only after consent has been granted.
+      const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
+      const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
+      const tags = attribution();
       await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          siteKey,
+          anonymousId,
+          sessionId,
+          eventType,
+          pagePath: pagePath.slice(0, 500),
+          source: tags.source,
+          medium: tags.medium,
+          campaign: tags.campaign,
+          consentGranted: true
+        }),
         keepalive: true
       });
     } catch {
-      // Analytics failures must never interrupt the host website.
+      // Tracking failures must never interrupt the host website.
     }
+  };
+
+  const trackCurrentPage = () => {
+    const currentPath = location.pathname + location.search;
+    if (currentPath === lastPath) return;
+    lastPath = currentPath;
+    send("page_view", location.pathname);
   };
 
   window.addEventListener("leadscope:consent", (event) => {
     if (event.detail?.granted === true && !started) {
       started = true;
-      send("page_view");
+      lastPath = location.pathname + location.search;
+      send("page_view", location.pathname);
     }
+
     if (event.detail?.granted === false) {
       started = false;
       try {
-        sessionStorage.removeItem("leadscope_visitor");
-        sessionStorage.removeItem("leadscope_session");
+        window.localStorage.removeItem(visitorStorageKey);
+        window.sessionStorage.removeItem(sessionStorageKey);
       } catch {
         // Storage may be unavailable in strict privacy modes.
       }
     }
   });
 
+  // Support normal navigation and common single-page-app route changes.
+  window.addEventListener("popstate", trackCurrentPage);
+  window.addEventListener("hashchange", trackCurrentPage);
+
+  const originalPushState = history.pushState;
+  history.pushState = function (...args) {
+    const result = originalPushState.apply(this, args);
+    trackCurrentPage();
+    return result;
+  };
+
+  const originalReplaceState = history.replaceState;
+  history.replaceState = function (...args) {
+    const result = originalReplaceState.apply(this, args);
+    trackCurrentPage();
+    return result;
+  };
+
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (started && target instanceof Element && target.closest("[data-leadscope-track]")) {
-      send("click");
+      send("click", location.pathname);
     }
   });
 })();
