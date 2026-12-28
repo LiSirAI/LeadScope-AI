@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const message = typeof body.message === "string" ? body.message.trim() : "";
   const visitorId = typeof body.visitorId === "string" ? body.visitorId : null;
   const sessionId = typeof body.sessionId === "string" ? body.sessionId : null;
-  if (!/^[0-9a-f-]{36}$/i.test(publicKey) || (!email && !phone) || email.length > 254 || phone.length > 50 || name.length > 160 || message.length > 3000 || (sessionId && !/^[0-9a-f-]{36}$/i.test(sessionId)) || (visitorId && visitorId.length > 80) || body.consent !== true) {
+  if (!/^[0-9a-f-]{36}$/i.test(publicKey) || !email || email.length > 254 || phone.length > 50 || name.length > 160 || message.length > 3000 || (sessionId && !/^[0-9a-f-]{36}$/i.test(sessionId)) || (visitorId && visitorId.length > 80) || body.consent !== true) {
     return NextResponse.json({ error: "Please provide valid contact details and explicit consent" }, { status: 400, headers });
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
