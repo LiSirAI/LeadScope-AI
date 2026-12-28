@@ -24,6 +24,12 @@ function corsHeaders(origin: string | null) {
   };
 }
 
+function cleanTag(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.trim().replace(/[\u0000-\u001f]/g, "").slice(0, maxLength);
+  return cleaned || null;
+}
+
 export async function OPTIONS(request: NextRequest) {
   return new NextResponse(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
 }
@@ -88,9 +94,9 @@ export async function POST(request: NextRequest) {
     p_page_path: payload.pagePath,
     p_origin: origin,
     p_client_ip: forwardedIp,
-    p_source: payload.source ?? null,
-    p_medium: payload.medium ?? null,
-    p_campaign: payload.campaign ?? null,
+    p_source: cleanTag(payload.source, 120),
+    p_medium: cleanTag(payload.medium, 120),
+    p_campaign: cleanTag(payload.campaign, 160),
     p_consent_granted: payload.consentGranted === true
   });
 
