@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createWebsiteStore, signOut } from "@/app/actions";
 
@@ -65,7 +66,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <strong>LeadScope <i>AI</i></strong>
         </div>
         <div className="user-area">
-          <a href="/">Dashboard</a>
+          <Link href="/">Dashboard</Link>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">Sign out</button>
@@ -90,7 +91,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <section className="setup-card">
             <h2>No workspace found</h2>
             <p className="muted">Create or join a workspace before adding a website.</p>
-            <a className="action-link" href="/">Return to dashboard ↗</a>
+            <Link className="action-link" href="/">Return to dashboard ↗</Link>
           </section>
         ) : (
           <section className="setup-card">
