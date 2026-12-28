@@ -21,23 +21,23 @@
 
   const send = async (eventType) => {
     if (!started) return;
-    const anonymousId = readOrCreate("leadscope_visitor", () =>
-      "ls-" + crypto.randomUUID()
-    );
-    const sessionId = readOrCreate("leadscope_session", () => crypto.randomUUID());
-    const params = new URLSearchParams(location.search);
-    const payload = {
-      siteKey,
-      anonymousId,
-      sessionId,
-      eventType,
-      pagePath: location.pathname,
-      source: params.get("utm_source"),
-      medium: params.get("utm_medium"),
-      campaign: params.get("utm_campaign"),
-      consentGranted: true
-    };
     try {
+      const anonymousId = readOrCreate("leadscope_visitor", () =>
+        "ls-" + crypto.randomUUID()
+      );
+      const sessionId = readOrCreate("leadscope_session", () => crypto.randomUUID());
+      const params = new URLSearchParams(location.search);
+      const payload = {
+        siteKey,
+        anonymousId,
+        sessionId,
+        eventType,
+        pagePath: location.pathname,
+        source: params.get("utm_source"),
+        medium: params.get("utm_medium"),
+        campaign: params.get("utm_campaign"),
+        consentGranted: true
+      };
       await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -56,8 +56,12 @@
     }
     if (event.detail?.granted === false) {
       started = false;
-      sessionStorage.removeItem("leadscope_visitor");
-      sessionStorage.removeItem("leadscope_session");
+      try {
+        sessionStorage.removeItem("leadscope_visitor");
+        sessionStorage.removeItem("leadscope_session");
+      } catch {
+        // Storage may be unavailable in strict privacy modes.
+      }
     }
   });
 
