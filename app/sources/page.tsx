@@ -226,9 +226,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <div className="privacy-note">
           <strong>Privacy and safety</strong>
           <p className="muted">
-            Do not install a tracking script yet. Before collecting visitor events,
-            LeadScope AI must validate the website origin, enforce consent choices,
-            limit abusive requests, and provide data retention and deletion controls.
+            Before enabling tracking, deploy the current release and configure the required server-side Supabase service-role and rate-limit secrets in the hosting environment. Install the script, connect both consent actions to your real cookie banner, and publish your privacy notice. Tracking is OFF by default and events are accepted only after explicit consent.
           </p>
         </div>
       </section>
