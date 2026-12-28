@@ -66,6 +66,7 @@ export default async function Home({ searchParams }: HomeProps) {
         </div>
 
         <div className="user-area">
+          <a href="/sources">Website sources</a>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">Sign out</button>
@@ -124,6 +125,9 @@ export default async function Home({ searchParams }: HomeProps) {
                 <p className="fineprint">
                   Workspace ID: {tenant.id}
                 </p>
+                <a className="action-link" href="/sources">
+                  Manage website sources ↗
+                </a>
               </article>
             ))}
           </div>
