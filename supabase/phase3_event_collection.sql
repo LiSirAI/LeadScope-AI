@@ -24,7 +24,8 @@ create or replace function public.ingest_website_event(
   p_client_ip text,
   p_source text default null,
   p_medium text default null,
-  p_campaign text default null
+  p_campaign text default null,
+  p_consent_granted boolean default false
 )
 returns jsonb
 language plpgsql
@@ -50,7 +51,8 @@ begin
      or length(p_page_path) > 500
      or p_page_path !~ '^/'
      or p_origin is null
-     or p_client_ip is null then
+     or p_client_ip is null
+     or p_consent_granted is not true then
     raise exception 'Invalid tracking request' using errcode = '22023';
   end if;
 
@@ -72,10 +74,8 @@ begin
   end if;
 
   -- Consent is mandatory for this initial release.
-  if v_store.consent_required is true then
-    -- The API only invokes this function after the browser has explicitly
-    -- dispatched its consent-granted event. The public endpoint accepts no PII.
-    null;
+  if v_store.consent_required is true and p_consent_granted is not true then
+    raise exception 'Visitor consent is required' using errcode = '42501';
   end if;
 
   v_fingerprint := encode(digest(p_client_ip, 'sha256'), 'hex');
@@ -110,8 +110,7 @@ begin
     left(nullif(p_campaign, ''), 160),
     p_page_path
   )
-  on conflict (id) do update
-    set exit_page = excluded.landing_page;
+  on conflict (id) do nothing;
 
   if not exists (
     select 1 from public.sessions
@@ -134,7 +133,7 @@ begin
 end;
 $$;
 
-revoke all on function public.ingest_website_event(uuid,text,uuid,text,text,text,text,text,text,text) from public;
+revoke all on function public.ingest_website_event(uuid,text,uuid,text,text,text,text,text,text,text,boolean) from public;
 grant execute on function public.ingest_website_event(uuid,text,uuid,text,text,text,text,text,text,text) to anon, authenticated;
 
 -- Only workspace owners/admins can switch tracking on or off.
