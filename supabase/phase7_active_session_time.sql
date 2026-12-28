@@ -6,7 +6,7 @@ alter table public.sessions
 
 drop function if exists public.ingest_website_event(uuid,text,uuid,text,text,text,text,text,text,text,boolean);
 
-create function public.ingest_website_event(
+create or replace function public.ingest_website_event(
   p_public_key uuid,
   p_anonymous_id text,
   p_session_id uuid,
