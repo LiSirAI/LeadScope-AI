@@ -38,8 +38,13 @@ drop policy if exists "members add lead notes" on public.lead_notes;
 create policy "members add lead notes" on public.lead_notes
 for insert to authenticated
 with check (
-  public.is_tenant_member(tenant_id)
-  and author_user_id = auth.uid()
+  author_user_id = auth.uid()
+  and exists (
+    select 1 from public.tenant_members tm
+    where tm.tenant_id = lead_notes.tenant_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner', 'admin', 'sales')
+  )
   and exists (
     select 1 from public.leads l
     where l.id = lead_id and l.tenant_id = lead_notes.tenant_id
@@ -49,14 +54,14 @@ with check (
 drop policy if exists "members update leads" on public.leads;
 create policy "members update leads" on public.leads
 for update to authenticated
-using (public.is_tenant_member(tenant_id))
-with check (public.is_tenant_member(tenant_id));
+using (exists (select 1 from public.tenant_members tm where tm.tenant_id = leads.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales')))
+with check (exists (select 1 from public.tenant_members tm where tm.tenant_id = leads.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales')));
 
 drop policy if exists "members add manual leads" on public.leads;
 create policy "members add manual leads" on public.leads
 for insert to authenticated
 with check (
-  public.is_tenant_member(tenant_id)
+  exists (select 1 from public.tenant_members tm where tm.tenant_id = leads.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales'))
   and exists (
     select 1 from public.stores s
     where s.id = store_id and s.tenant_id = leads.tenant_id
@@ -177,6 +182,9 @@ begin
     raise exception 'Too many submissions. Please try again later';
   end if;
 
+  delete from public.lead_capture_limits
+  where window_started_at < v_now - interval '2 days';
+
   if p_visitor_id is not null then
     select id into v_visitor_id
     from public.visitors
@@ -256,7 +264,7 @@ drop policy if exists "members add conversions" on public.conversions;
 create policy "members add conversions" on public.conversions
 for insert to authenticated
 with check (
-  public.is_tenant_member(tenant_id)
+  exists (select 1 from public.tenant_members tm where tm.tenant_id = conversions.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales'))
   and (
     lead_id is null
     or exists (
@@ -271,9 +279,9 @@ with check (
 drop policy if exists "members update conversions" on public.conversions;
 create policy "members update conversions" on public.conversions
 for update to authenticated
-using (public.is_tenant_member(tenant_id))
+using (exists (select 1 from public.tenant_members tm where tm.tenant_id = conversions.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales')))
 with check (
-  public.is_tenant_member(tenant_id)
+  exists (select 1 from public.tenant_members tm where tm.tenant_id = conversions.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales'))
   and (
     lead_id is null
     or exists (
