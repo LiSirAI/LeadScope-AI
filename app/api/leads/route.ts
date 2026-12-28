@@ -17,10 +17,10 @@ export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin") ?? "";
   if (!origin || origin.length > 500) return NextResponse.json({ error: "Origin is required" }, { status: 400 });
   const headers = corsHeaders(origin);
-  const length = Number(request.headers.get("content-length") ?? "0");
-  if (length > 6000) return NextResponse.json({ error: "Request too large" }, { status: 413, headers });
+  const rawBody = await request.text();
+  if (rawBody.length > 6000) return NextResponse.json({ error: "Request too large" }, { status: 413, headers });
   let body: Record<string, unknown>;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers }); }
+  try { body = JSON.parse(rawBody) as Record<string, unknown>; } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers }); }
   const publicKey = typeof body.publicKey === "string" ? body.publicKey : "";
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
