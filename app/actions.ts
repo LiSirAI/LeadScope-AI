@@ -147,42 +147,29 @@ export async function createLead(formData: FormData) {
 export async function updateLeadStatus(formData: FormData) {
   const leadId = value(formData, "lead_id");
   const status = value(formData, "status");
-  if (!/^[0-9a-f-]{36}$/i.test(leadId) || !["new","contacted","qualified","won","lost","deleted"].includes(status)) {
+  if (!/^[0-9a-f-]{36}$/i.test(leadId) || !["new", "contacted", "qualified", "won", "lost", "deleted"].includes(status)) {
     redirect("/leads?error=Invalid%20lead%20or%20status");
   }
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+
   const amountText = value(formData, "estimated_value");
   const currency = value(formData, "currency").toUpperCase() || "EUR";
   const amount = amountText ? Number(amountText) : null;
   if (amountText && (!Number.isFinite(amount) || amount! < 0 || amount! > 1000000000 || !/^[A-Z]{3}$/.test(currency))) {
     redirect("/leads?error=Enter%20a%20valid%20conversion%20amount");
   }
-  const { data: lead } = await supabase.from("leads").select("id,tenant_id,store_id").eq("id", leadId).maybeSingle();
-  if (!lead) redirect("/leads?error=Lead%20not%20found");
-  const { data: membership } = await supabase.from("tenant_members").select("role").eq("tenant_id", lead.tenant_id).eq("user_id", user.id).maybeSingle();
-  if (!membership || !["owner", "admin", "sales"].includes(membership.role)) redirect("/leads?error=Your%20workspace%20role%20cannot%20change%20CRM%20records");
-  const { error } = await supabase.from("leads").update({
-    status, updated_at: new Date().toISOString(),
-    ...(amount !== null ? { estimated_value: amount, currency } : {})
-  }).eq("id", leadId);
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("update_lead_status_and_conversion", {
+    p_lead_id: leadId,
+    p_status: status,
+    p_estimated_value: amount,
+    p_currency: currency
+  });
+
   if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
-  if (status === "won" && amount !== null) {
-    const { data: existing } = await supabase.from("conversions").select("id")
-      .eq("lead_id", leadId).eq("conversion_type", "lead_won")
-      .order("converted_at", { ascending: false }).limit(1).maybeSingle();
-    if (existing) {
-      const { error: conversionError } = await supabase.from("conversions").update({ value: amount, currency, converted_at: new Date().toISOString() }).eq("id", existing.id);
-      if (conversionError) redirect("/leads?error=" + encodeURIComponent(conversionError.message));
-    } else {
-      const { error: conversionError } = await supabase.from("conversions").insert({
-        tenant_id: lead.tenant_id, store_id: lead.store_id, lead_id: lead.id,
-        conversion_type: "lead_won", value: amount, currency, attribution_model: "last_non_direct"
-      });
-      if (conversionError) redirect("/leads?error=" + encodeURIComponent(conversionError.message));
-    }
-  }
   redirect("/leads?updated=1");
 }
 
