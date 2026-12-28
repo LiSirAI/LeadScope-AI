@@ -101,7 +101,15 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const leads = (leadResult.data ?? []) as LeadRow[];
   const stores = (storeResult.data ?? []) as StoreRow[];
   const sessionTotal = sessionCountResult.count ?? 0;
-  const conversionTotal = conversionResult.count ?? 0;\n  const revenueByCurrency = new Map<string, number>();\n  for (const conversion of conversionResult.data ?? []) {\n    if (conversion.value !== null) {\n      const currency = (conversion.currency || "EUR").trim();\n      revenueByCurrency.set(currency, (revenueByCurrency.get(currency) ?? 0) + Number(conversion.value));\n    }\n  }\n  const revenueSummary = revenueByCurrency.size === 0 ? "—" : [...revenueByCurrency.entries()].map(([currency, amount]) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)).join(" · ");
+  const conversionTotal = conversionResult.count ?? 0;
+  const revenueByCurrency = new Map<string, number>();
+  for (const conversion of conversionResult.data ?? []) {
+    if (conversion.value !== null) {
+      const currency = (conversion.currency || "EUR").trim();
+      revenueByCurrency.set(currency, (revenueByCurrency.get(currency) ?? 0) + Number(conversion.value));
+    }
+  }
+  const revenueSummary = revenueByCurrency.size === 0 ? "—" : [...revenueByCurrency.entries()].map(([currency, amount]) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)).join(" · ");
   const dailyMap = new Map<string, number>();
   for (let i = 0; i < 14; i++) {
     const date = new Date(since);
