@@ -5,14 +5,14 @@ language sql
 stable
 security definer
 set search_path = pg_catalog
-as $
+as $$
   select exists (
     select 1
     from public.tenant_members tm
     where tm.tenant_id = check_tenant
       and tm.user_id = auth.uid()
   );
-$;
+$$;
 
 -- Harden workspace creation against search_path object shadowing.
 create or replace function public.create_workspace_for_current_user(workspace_name text)
@@ -20,7 +20,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 declare
   current_user_id uuid;
   new_tenant_id uuid;
@@ -46,7 +46,7 @@ begin
 
   return new_tenant_id;
 end;
-$;
+$$;
 
 revoke all on function public.create_workspace_for_current_user(text) from public, anon;
 grant execute on function public.create_workspace_for_current_user(text) to authenticated;
