@@ -82,9 +82,13 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <p className="eyebrow">PHASE 3 · DATA SOURCES</p>
         <h1>Website sources</h1>
         <p className="muted">
-          Register the websites whose marketing traffic you want to understand.
-          Registration does not start visitor tracking.
+          Register a website, then use its tracking code and tracking switch below. Adding a website does not start collection automatically.
         </p>
+        <section className="setup-card tracking-overview">
+          <h2>Tracking installation &amp; controls</h2>
+          <p className="muted">After a website is registered, its card below displays the installation snippet, consent requirements, current tracking status, and Enable/Disable control.</p>
+          <div className="tracking-overview-steps"><span>1. Add website</span><span>2. Copy install code</span><span>3. Connect consent</span><span>4. Enable tracking</span></div>
+        </section>
 
         {(membershipError || tenantError || storeError) && (
           <p className="notice error">Data loading error: {membershipError?.message ?? tenantError ?? storeError}</p>
@@ -141,8 +145,8 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
           {stores.length === 0 ? (
             <div className="empty-state">
-              <h3>No websites registered yet</h3>
-              <p className="muted">Add your first website using the form above.</p>
+              <h3>No registered website to configure</h3>
+              <p className="muted">First add a website above. Once saved, its tracking installation code and tracking on/off switch will appear here automatically.</p>
             </div>
           ) : (
             <div className="source-grid">
@@ -167,7 +171,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <code>{store.public_key}</code>
                   </div>
                   <div className="tracking-install">
-                    <strong>Install code</strong>
+                    <strong>1 · INSTALL CODE</strong>
                     <pre>{`<script src="https://leadscopeai.netlify.app/leadscope.js" data-site-key="${store.public_key}"></script>`}</pre>
                     <p className="fineprint">
                       After your cookie/analytics banner records a visitor's choice, dispatch
@@ -176,13 +180,14 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                       The script does not read or write visitor storage before consent.
                     </p>
                   </div>
+                  <div className="tracking-control-panel"><strong>2 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: {store.consent_required ? "YES" : "NO"}</p>
                   <form action={setWebsiteTracking} className="tracking-toggle">
                     <input type="hidden" name="store_id" value={store.id} />
                     <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
                     <button className={store.tracking_enabled ? "ghost-button" : "primary"} type="submit">
                       {store.tracking_enabled ? "Disable tracking" : "Enable tracking"}
                     </button>
-                  </form>
+                  </form></div>
                   <p className="fineprint">
                     Only enable tracking after the consent event is correctly connected on your website.
                     Do not collect insurance application details, health information, payment data, or other sensitive personal data.
