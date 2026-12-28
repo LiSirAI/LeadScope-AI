@@ -80,6 +80,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         </div>
         <div className="user-area">
           <Link href="/">Dashboard</Link>
+          <Link href="/analytics">Analytics</Link>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">Sign out</button>
