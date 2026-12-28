@@ -8,7 +8,8 @@ type TrackPayload = {
   siteKey?: string;
   anonymousId?: string;
   sessionId?: string;
-  eventType?: "page_view" | "click";
+  eventType?: "page_view" | "click" | "heartbeat";
+  activeSeconds?: number;
   pagePath?: string;
   source?: string | null;
   medium?: string | null;
@@ -69,11 +70,15 @@ export async function POST(request: NextRequest) {
   const anonymousId = payload.anonymousId ?? "";
   const sessionId = payload.sessionId ?? "";
   const eventType = payload.eventType;
+  const activeSeconds = payload.activeSeconds ?? 0;
   if (
     !/^[0-9a-f-]{36}$/i.test(siteKey) ||
     !/^[a-zA-Z0-9-]{16,80}$/.test(anonymousId) ||
     !/^[0-9a-f-]{36}$/i.test(sessionId) ||
-    (eventType !== "page_view" && eventType !== "click") ||
+    (eventType !== "page_view" && eventType !== "click" && eventType !== "heartbeat") ||
+    (eventType === "heartbeat"
+      ? !Number.isInteger(activeSeconds) || activeSeconds < 1 || activeSeconds > 30
+      : activeSeconds !== 0) ||
     payload.consentGranted !== true ||
     typeof payload.pagePath !== "string" ||
     !payload.pagePath.startsWith("/") ||
@@ -105,7 +110,8 @@ export async function POST(request: NextRequest) {
     p_source: cleanTag(payload.source, 120),
     p_medium: cleanTag(payload.medium, 120),
     p_campaign: cleanTag(payload.campaign, 160),
-    p_consent_granted: true
+    p_consent_granted: true,
+    p_active_seconds: activeSeconds
   });
 
   if (error) {
