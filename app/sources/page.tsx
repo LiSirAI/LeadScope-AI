@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
+import SourceSetupTools from "@/app/sources/source-tools";
 
 type Membership = { tenant_id: string; role: string };
 type Tenant = { id: string; name: string; created_at: string };
@@ -181,17 +182,8 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <span>Public source ID</span>
                     <code>{store.public_key}</code>
                   </div>
-                  <div className="tracking-install" id={index === 0 ? "install-code" : undefined}>
-                    <strong>1 · INSTALL CODE</strong>
-                    <pre>{`<script src="https://leadscopeai.netlify.app/leadscope.js" data-site-key="${store.public_key}"></script>`}</pre>
-                    <p className="fineprint" id={index === 0 ? "connect-consent" : undefined}>
-                      After your cookie/analytics banner records a visitor&apos;s choice, dispatch
-                      <code> leadscope:consent </code> with <code>{'{ granted: true }'}</code>
-                      when accepted, or <code>{'{ granted: false }'}</code> when declined.
-                      The script does not read or write visitor storage before consent.
-                    </p>
-                  </div>
-                  <div className="tracking-control-panel" id={index === 0 ? "tracking-control" : undefined}><strong>2 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: {store.consent_required ? "YES" : "NO"}</p>
+                  <SourceSetupTools publicKey={store.public_key} />
+                  <div className="tracking-control-panel" id={index === 0 ? "tracking-control" : undefined}><strong>4 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: YES</p>
                   <form action={setWebsiteTracking} className="tracking-toggle">
                     <input type="hidden" name="store_id" value={store.id} />
                     <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
@@ -200,7 +192,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     </button>
                   </form></div>
                   <p className="fineprint">
-                    Only enable tracking after the consent event is correctly connected on your website.
+                    Enable tracking only after installing the script and connecting both consent actions on your website.
                     Do not collect insurance application details, health information, payment data, or other sensitive personal data.
                   </p>
                 </article>
