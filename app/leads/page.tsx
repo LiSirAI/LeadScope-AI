@@ -45,7 +45,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {params.created && <p className="notice success">Lead created.</p>}
       {params.updated && <p className="notice success">Lead status updated.</p>}
       {params.note_added && <p className="notice success">Follow-up note saved.</p>}
-      <form method="get" className="workspace-filter"><label htmlFor="workspace">Workspace</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><input name="q" defaultValue={q} placeholder="Search name, email or phone" /><button className="ghost-button">Filter</button></form>
+      <form method="get" className="workspace-filter"><label htmlFor="workspace">Workspace</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><input name="q" defaultValue={q} placeholder="Search name, email or phone" /><button className="ghost-button">Filter</button><a className="action-link" href={`/api/leads/export?workspace=${encodeURIComponent(tenantId)}`}>Export CSV ↓</a></form>
       <div className="metrics-grid">
         <article className="metric-card"><span>Total leads</span><strong>{leads.length}</strong></article>
         <article className="metric-card"><span>New</span><strong>{count("new")}</strong></article>
