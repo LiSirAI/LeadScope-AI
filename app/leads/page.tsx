@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { addLeadNote, createLead, signOut, updateLeadStatus } from "@/app/actions";
+import { addLeadNote, createLead, eraseLeadPersonalData, signOut, updateLeadStatus } from "@/app/actions";
 
 type Tenant = { id: string; name: string };
 type Store = { id: string; tenant_id: string; name: string; domain: string | null };
@@ -12,7 +12,7 @@ type Lead = {
 };
 type Note = { id: string; lead_id: string; body: string; created_at: string };
 
-export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ error?: string; created?: string; updated?: string; note_added?: string; workspace?: string; q?: string }> }) {
+export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ error?: string; created?: string; updated?: string; note_added?: string; erased?: string; workspace?: string; q?: string }> }) {
   const params = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -44,7 +44,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {params.error && <p className="notice error">{params.error}</p>}
       {params.created && <p className="notice success">Lead created.</p>}
       {params.updated && <p className="notice success">Lead status updated.</p>}
-      {params.note_added && <p className="notice success">Follow-up note saved.</p>}
+      {params.note_added && <p className="notice success">Follow-up note saved.</p>}{params.erased && <p className="notice success">Lead personal data erased. Non-identifying conversion totals were retained.</p>}
       <form method="get" className="workspace-filter"><label htmlFor="workspace">Workspace</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><input name="q" defaultValue={q} placeholder="Search name, email or phone" /><button className="ghost-button">Filter</button><a className="action-link" href={`/api/leads/export?workspace=${encodeURIComponent(tenantId)}`}>Export CSV ↓</a></form>
       <div className="metrics-grid">
         <article className="metric-card"><span>Total leads</span><strong>{leads.length}</strong></article>
@@ -64,6 +64,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <div className="section-heading"><div><h3>{lead.full_name || lead.email || lead.phone || "Unnamed lead"}</h3><p className="muted">{[lead.email,lead.phone].filter(Boolean).join(" · ") || "No contact details"} · {storeName(lead.store_id)}</p></div><span className="status-pill">{lead.status}</span></div>
             {lead.message && <p>{lead.message}</p>}<p className="fineprint">Source: {lead.source || "Unknown"} · Created: {new Date(lead.created_at).toLocaleString("en-GB")}</p>
             <form action={updateLeadStatus} className="tracking-toggle"><input type="hidden" name="lead_id" value={lead.id}/><label>Status<select name="status" defaultValue={lead.status}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="won">Won</option><option value="lost">Lost</option></select></label><label>Deal value<input name="estimated_value" type="number" min="0" max="1000000000" step="0.01" placeholder="Optional"/></label><label>Currency<select name="currency" defaultValue="EUR"><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="CNY">CNY</option><option value="CHF">CHF</option></select></label><button className="ghost-button">Update status</button></form>
+            <form action={eraseLeadPersonalData} className="tracking-toggle"><input type="hidden" name="lead_id" value={lead.id}/><label className="fineprint"><input type="checkbox" name="confirm" value="erase" required/> I confirm permanent erasure of this lead's personal data.</label><button className="ghost-button" type="submit">Erase personal data</button></form>
             <details><summary>Follow-up history ({notes.filter((n) => n.lead_id===lead.id).length})</summary><div className="lead-notes">{notes.filter((n) => n.lead_id===lead.id).map((n) => <p key={n.id}><span>{new Date(n.created_at).toLocaleString("en-GB")}</span><br/>{n.body}</p>)}<form action={addLeadNote} className="form"><input type="hidden" name="lead_id" value={lead.id}/><label>Add follow-up note<textarea name="body" required minLength={1} maxLength={5000} rows={2} placeholder="Record the conversation or next action"/></label><button className="ghost-button">Save note</button></form></div></details>
           </article>)}</div>}
       </section>
