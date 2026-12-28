@@ -4,24 +4,58 @@ import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions";
 
 type Tenant = { id: string; name: string; created_at: string };
-type EventRow = {
-  id: string;
-  event_type: string;
-  page_path: string | null;
-  occurred_at: string;
-};
+type SessionRow = { id: string; started_at: string; source: string | null; medium: string | null; campaign: string | null; landing_page: string | null };
+type EventRow = { id: string; event_type: string; page_path: string | null; occurred_at: string };
+type LeadRow = { id: string; status: string; created_at: string };
+type StoreRow = { id: string; name: string; domain: string | null };
 
-type AnalyticsProps = {
-  searchParams: Promise<{ workspace?: string }>;
-};
+type AnalyticsProps = { searchParams: Promise<{ workspace?: string }> };
 
-function Metric({ label, value, note }: { label: string; value: number; note: string }) {
+function Metric({ label, value, note }: { label: string; value: number | string; note: string }) {
+  return <article className="metric-card"><span className="metric-label">{label}</span><strong className="metric-value">{typeof value === "number" ? value.toLocaleString("en-US") : value}</strong><span className="metric-note">{note}</span></article>;
+}
+
+function TrendChart({ rows }: { rows: { label: string; value: number }[] }) {
+  const width = 720;
+  const height = 220;
+  const padX = 28;
+  const padY = 24;
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  const points = rows.map((row, index) => {
+    const x = padX + (index * (width - padX * 2)) / Math.max(1, rows.length - 1);
+    const y = height - padY - (row.value / max) * (height - padY * 2);
+    return { x, y };
+  });
+  const line = points.map((point) => `${point.x},${point.y}`).join(" ");
+  const area = points.length ? `${padX},${height - padY} ${line} ${width - padX},${height - padY}` : "";
   return (
-    <article className="metric-card">
-      <span className="metric-label">{label}</span>
-      <strong className="metric-value">{value.toLocaleString("en-US")}</strong>
-      <span className="metric-note">{note}</span>
-    </article>
+    <div className="trend-chart-wrap">
+      <svg className="trend-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Sessions over the last 14 days">
+        {[0, 1, 2, 3].map((step) => {
+          const y = padY + step * ((height - padY * 2) / 3);
+          return <line key={step} x1={padX} x2={width - padX} y1={y} y2={y} className="chart-gridline" />;
+        })}
+        {points.length > 1 && <polygon points={area} className="chart-area" />}
+        {points.length > 1 && <polyline points={line} className="chart-line" />}
+        {points.map((point, index) => <circle key={rows[index].label} cx={point.x} cy={point.y} r="4" className="chart-dot"><title>{rows[index].label}: {rows[index].value} sessions</title></circle>)}
+      </svg>
+      <div className="chart-axis-labels"><span>{rows[0]?.label ?? ""}</span><span>{rows[Math.floor(rows.length / 2)]?.label ?? ""}</span><span>{rows[rows.length - 1]?.label ?? ""}</span></div>
+    </div>
+  );
+}
+
+function Breakdown({ title, rows, empty }: { title: string; rows: { label: string; value: number }[]; empty: string }) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  return (
+    <section className="analytics-panel breakdown-panel">
+      <div className="section-heading"><h2>{title}</h2></div>
+      {rows.length === 0 ? <p className="muted analytics-empty">{empty}</p> : <div className="breakdown-list">{rows.map((row) => (
+        <div className="breakdown-row" key={row.label}>
+          <div className="breakdown-label"><span>{row.label}</span><strong>{row.value.toLocaleString("en-US")}</strong></div>
+          <div className="breakdown-track"><span style={{ width: `${Math.max(3, (row.value / max) * 100)}%` }} /></div>
+        </div>
+      ))}</div>}
+    </section>
   );
 }
 
@@ -31,131 +65,110 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: membershipData, error: membershipError } = await supabase
-    .from("tenant_members")
-    .select("tenant_id")
-    .eq("user_id", user.id);
-
+  const { data: membershipData, error: membershipError } = await supabase.from("tenant_members").select("tenant_id").eq("user_id", user.id);
   const tenantIds = [...new Set((membershipData ?? []).map((item) => item.tenant_id))];
   let tenants: Tenant[] = [];
-
   if (tenantIds.length) {
-    const { data } = await supabase
-      .from("tenants")
-      .select("id,name,created_at")
-      .in("id", tenantIds)
-      .order("created_at", { ascending: true });
+    const { data } = await supabase.from("tenants").select("id,name,created_at").in("id", tenantIds).order("created_at", { ascending: true });
     tenants = (data ?? []) as Tenant[];
   }
 
   if (!tenants.length) {
-    return (
-      <main className="dashboard">
-        <header className="topbar">
-          <div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div>
-          <div className="user-area"><Link href="/">Dashboard</Link><form action={signOut}><button className="ghost-button">Sign out</button></form></div>
-        </header>
-        <section className="content">
-          <p className="eyebrow">PHASE 4 · ANALYTICS</p>
-          <h1>Analytics overview</h1>
-          <p className="notice error">{membershipError?.message ?? "No workspace is connected to this account yet."}</p>
-          <Link className="action-link" href="/">Return to dashboard ↗</Link>
-        </section>
-      </main>
-    );
+    return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header><section className="content"><p className="eyebrow">PHASE 4 · ANALYTICS</p><h1>Analytics overview</h1><p className="notice error">{membershipError?.message ?? "No workspace is connected to this account yet."}</p><Link className="action-link" href="/">Return to dashboard ↗</Link></section></main>;
   }
 
   const selectedTenant = tenants.find((tenant) => tenant.id === params.workspace) ?? tenants[0];
   const tenantId = selectedTenant.id;
+  const since = new Date();
+  since.setDate(since.getDate() - 13);
+  since.setHours(0, 0, 0, 0);
+  const sinceIso = since.toISOString();
 
-  const [visitorResult, sessionResult, eventResult, leadResult, conversionResult, recentResult, storeResult] = await Promise.all([
+  const [visitorResult, sessionCountResult, eventCountResult, leadResult, conversionResult, sessionRowsResult, eventRowsResult, storeResult] = await Promise.all([
     supabase.from("visitors").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
-    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+    supabase.from("leads").select("id,status,created_at").eq("tenant_id", tenantId),
     supabase.from("conversions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
-    supabase.from("events").select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId).order("occurred_at", { ascending: false }).limit(10),
+    supabase.from("sessions").select("id,started_at,source,medium,campaign,landing_page").eq("tenant_id", tenantId).gte("started_at", sinceIso).order("started_at", { ascending: true }).limit(2000),
+    supabase.from("events").select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId).gte("occurred_at", sinceIso).order("occurred_at", { ascending: false }).limit(2000),
     supabase.from("stores").select("id,name,domain").eq("tenant_id", tenantId).eq("platform", "website")
   ]);
 
-  const queryError = visitorResult.error ?? sessionResult.error ?? eventResult.error ??
-    leadResult.error ?? conversionResult.error ?? recentResult.error ?? storeResult.error;
-
-  const recentEvents = (recentResult.data ?? []) as EventRow[];
-  const websiteCount = storeResult.data?.length ?? 0;
-  const formatDate = (value: string) => new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin"
-  }).format(new Date(value));
+  const queryError = visitorResult.error ?? sessionCountResult.error ?? eventCountResult.error ?? leadResult.error ?? conversionResult.error ?? sessionRowsResult.error ?? eventRowsResult.error ?? storeResult.error;
+  const sessions = (sessionRowsResult.data ?? []) as SessionRow[];
+  const events = (eventRowsResult.data ?? []) as EventRow[];
+  const leads = (leadResult.data ?? []) as LeadRow[];
+  const stores = (storeResult.data ?? []) as StoreRow[];
+  const sessionTotal = sessionCountResult.count ?? 0;
+  const conversionTotal = conversionResult.count ?? 0;
+  const dailyMap = new Map<string, number>();
+  for (let i = 0; i < 14; i++) {
+    const date = new Date(since);
+    date.setDate(since.getDate() + i);
+    dailyMap.set(date.toISOString().slice(0, 10), 0);
+  }
+  for (const session of sessions) {
+    const key = new Date(session.started_at).toISOString().slice(0, 10);
+    if (dailyMap.has(key)) dailyMap.set(key, (dailyMap.get(key) ?? 0) + 1);
+  }
+  const trendRows = [...dailyMap.entries()].map(([key, value]) => ({ label: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(`${key}T12:00:00Z`)), value }));
+  const sourceMap = new Map<string, number>();
+  for (const session of sessions) {
+    const source = session.source?.trim() || "Direct / unknown";
+    sourceMap.set(source, (sourceMap.get(source) ?? 0) + 1);
+  }
+  const sourceRows = [...sourceMap.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 6);
+  const pageMap = new Map<string, number>();
+  for (const event of events) {
+    if (event.event_type === "page_view") {
+      const path = event.page_path || "(unknown page)";
+      pageMap.set(path, (pageMap.get(path) ?? 0) + 1);
+    }
+  }
+  const pageRows = [...pageMap.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 6);
+  const eventMap = new Map<string, number>();
+  for (const event of events) eventMap.set(event.event_type, (eventMap.get(event.event_type) ?? 0) + 1);
+  const eventRows = [...eventMap.entries()].map(([label, value]) => ({ label: label.replaceAll("_", " "), value })).sort((a, b) => b.value - a.value);
+  const leadStatuses = ["new", "contacted", "qualified", "won", "lost"].map((status) => ({ label: status[0].toUpperCase() + status.slice(1), value: leads.filter((lead) => lead.status === status).length })).filter((row) => row.value > 0);
+  const recentEvents = events.slice(0, 12);
+  const conversionRate = sessionTotal > 0 ? `${((conversionTotal / sessionTotal) * 100).toFixed(1)}%` : "—";
+  const formatDate = (value: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(value));
 
   return (
     <main className="dashboard">
-      <header className="topbar">
-        <div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div>
-        <div className="user-area">
-          <Link href="/">Dashboard</Link>
-          <Link href="/sources">Website sources</Link>
-          <span>{user.email}</span>
-          <form action={signOut}><button className="ghost-button">Sign out</button></form>
-        </div>
-      </header>
-
+      <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
       <section className="content">
         <p className="eyebrow">PHASE 4 · ANALYTICS</p>
         <h1>Analytics overview</h1>
-        <p className="muted">A live summary of consented website activity, sessions, leads and recorded conversions.</p>
-
-        <form method="get" className="workspace-filter">
-          <label htmlFor="workspace">Workspace</label>
-          <select id="workspace" name="workspace" defaultValue={tenantId}>
-            {tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}
-          </select>
-          <button className="ghost-button" type="submit">View workspace</button>
-        </form>
-
+        <p className="muted">Real recorded activity for the selected workspace. Trend and breakdown charts cover the last 14 days.</p>
+        <form method="get" className="workspace-filter"><label htmlFor="workspace">Workspace</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select><button className="ghost-button" type="submit">View workspace</button></form>
         {queryError && <p className="notice error">Some analytics data could not be loaded: {queryError.message}</p>}
-
         <div className="metrics-grid">
-          <Metric label="Visitors" value={visitorResult.count ?? 0} note="Consented anonymous visitors" />
-          <Metric label="Sessions" value={sessionResult.count ?? 0} note="Recorded website visits" />
-          <Metric label="Events" value={eventResult.count ?? 0} note="Page views and tracked clicks" />
-          <Metric label="Leads" value={leadResult.count ?? 0} note="Saved business enquiries" />
-          <Metric label="Conversions" value={conversionResult.count ?? 0} note="Recorded business outcomes" />
-          <Metric label="Websites" value={websiteCount} note="Registered website sources" />
+          <Metric label="Visitors" value={visitorResult.count ?? 0} note="All-time consented anonymous visitors" />
+          <Metric label="Sessions" value={sessionTotal} note="All-time recorded visits" />
+          <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
+          <Metric label="Leads" value={leads.length} note="Saved business enquiries" />
+          <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
+          <Metric label="Conversion rate" value={conversionRate} note="Conversions divided by all sessions" />
         </div>
-
+        <section className="analytics-panel">
+          <div className="section-heading"><h2>Traffic trend</h2><span className="count-pill">Last 14 days</span></div>
+          <div className="chart-panel"><div className="chart-summary"><strong>{sessions.length.toLocaleString("en-US")}</strong><span>sessions in the displayed period</span></div>{sessions.length ? <TrendChart rows={trendRows} /> : <p className="muted analytics-empty">No sessions recorded in this period yet. Once the tracker receives consented website visits, the trend will appear here.</p>}</div>
+        </section>
+        <div className="analytics-two-column">
+          <Breakdown title="Traffic sources" rows={sourceRows} empty="No source attribution recorded yet. UTM-tagged visits will be grouped here; untagged visits appear as Direct / unknown." />
+          <Breakdown title="Top pages" rows={pageRows} empty="No page views recorded in the last 14 days." />
+        </div>
+        <div className="analytics-two-column">
+          <Breakdown title="Event mix · 14 days" rows={eventRows} empty="No events recorded in the last 14 days." />
+          <Breakdown title="Lead pipeline" rows={leadStatuses} empty="No leads have been saved in this workspace yet." />
+        </div>
         <section className="analytics-panel">
           <div className="section-heading"><h2>Recent activity</h2><span className="count-pill">{recentEvents.length} latest</span></div>
-          {recentEvents.length === 0 ? (
-            <div className="empty-state">
-              <h3>No activity recorded yet</h3>
-              <p className="muted">This is expected until a website is registered, the tracking code is installed, valid visitor consent is connected, and tracking is enabled.</p>
-              <Link className="action-link" href="/sources">Configure website tracking ↗</Link>
-            </div>
-          ) : (
-            <div className="activity-list">
-              {recentEvents.map((event) => (
-                <article className="activity-row" key={event.id}>
-                  <span className="activity-type">{event.event_type.replaceAll("_", " ")}</span>
-                  <span className="activity-path">{event.page_path ?? "—"}</span>
-                  <time>{formatDate(event.occurred_at)}</time>
-                </article>
-              ))}
-            </div>
-          )}
+          {recentEvents.length === 0 ? <div className="empty-state"><h3>No activity recorded yet</h3><p className="muted">This will populate after a website is registered, the tracking script is installed, visitor consent is connected and tracking is enabled.</p><Link className="action-link" href="/sources">Configure website tracking ↗</Link></div> : <div className="activity-list">{recentEvents.map((event) => <article className="activity-row" key={event.id}><span className="activity-type">{event.event_type.replaceAll("_", " ")}</span><span className="activity-path">{event.page_path ?? "—"}</span><time>{formatDate(event.occurred_at)}</time></article>)}</div>}
         </section>
-
-        <section className="analytics-panel">
-          <div className="section-heading"><h2>Connected websites</h2><span className="count-pill">{websiteCount}</span></div>
-          {websiteCount === 0 ? <p className="muted">No websites registered in this workspace.</p> : (
-            <div className="activity-list">
-              {(storeResult.data ?? []).map((store) => (
-                <article className="activity-row" key={store.id}>
-                  <strong>{store.name}</strong><span className="activity-path">{store.domain ?? "Domain not set"}</span>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+        <section className="analytics-panel"><div className="section-heading"><h2>Connected websites</h2><span className="count-pill">{stores.length}</span></div>{stores.length === 0 ? <p className="muted">No websites registered in this workspace.</p> : <div className="activity-list">{stores.map((store) => <article className="activity-row" key={store.id}><strong>{store.name}</strong><span className="activity-path">{store.domain ?? "Domain not set"}</span></article>)}</div>}</section>
       </section>
     </main>
   );
