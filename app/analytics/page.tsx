@@ -145,7 +145,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
 
   return (
     <main className="dashboard">
-      <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/leads">Leads &amp; CRM</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
+      <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
       <section className="content">
         <p className="eyebrow">PHASE 4 · ANALYTICS</p>
         <h1>Analytics overview</h1>
