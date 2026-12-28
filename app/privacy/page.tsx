@@ -50,7 +50,7 @@ export default async function PrivacyPage({
       {params.error && <p className="notice error">{params.error}</p>}
       {params.retention_updated && <p className="notice success">Retention setting updated.</p>}
       {params.visitor_erased && <p className="notice success">Visitor history erased.</p>}
-      {storeError && <p className="notice error">Could not load website retention settings: {storeError.message}. Apply the latest Phase 5 database migration first.</p>}
+      {storeError && <p className="notice error">Could not load website retention settings: {storeError.message}. Check the Supabase connection and workspace permissions.</p>}
       <section className="source-section">
         <div className="section-heading"><h2>Analytics retention</h2><span className="count-pill">{stores.length} websites</span></div>
         <p className="fineprint">Default retention is 180 days. Choose 30–730 days for each website. Expired events, sessions and visitor identifiers are removed only when the scheduled purge function runs.</p>
@@ -81,7 +81,7 @@ export default async function PrivacyPage({
       </section>
       <section className="privacy-note">
         <strong>Important</strong>
-        <p className="muted">To automatically remove expired analytics records, configure Supabase Cron to run <code>select public.purge_expired_analytics_data();</code> daily. LeadScope does not currently schedule this job automatically. CRM lead erasure is restricted to workspace owners/admins and preserves non-identifying conversion totals.</p>
+        <p className="muted">Supabase Cron is configured to run <code>public.purge_expired_analytics_data()</code> every day at 03:15 UTC. It removes expired events, sessions, visitor records and old rate-limit entries according to each website’s retention setting. Individual runs can be checked under Supabase Integrations → Cron. CRM lead erasure is restricted to workspace owners/admins and preserves non-identifying conversion totals.</p>
       </section>
     </section>
   </main>;
