@@ -193,6 +193,21 @@
     }
   });
 
+  // A consent withdrawal in another tab clears the shared visitor ID in localStorage.
+  // Stop this tab immediately as well, so it cannot recreate the visitor record.
+  window.addEventListener("storage", (event) => {
+    if (event.key === visitorStorageKey && event.newValue === null && started) {
+      started = false;
+      stopActiveClock(false);
+      window.LeadScopeAI = undefined;
+      try {
+        window.sessionStorage.removeItem(sessionStorageKey);
+      } catch {
+        // Storage may be unavailable in strict privacy modes.
+      }
+    }
+  });
+
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") stopActiveClock();
     else startActiveClock();
