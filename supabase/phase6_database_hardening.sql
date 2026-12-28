@@ -168,6 +168,25 @@ grant execute on function public.set_store_analytics_retention(uuid,integer) to 
 revoke all on function public.erase_visitor_data(uuid,uuid) from public,anon;
 grant execute on function public.erase_visitor_data(uuid,uuid) to authenticated;
 
+-- Workspace creation also uses invoker rights and narrowly scoped RLS.
+grant insert on public.tenants, public.tenant_members to authenticated;
+drop policy if exists "workspace creators can read their new workspace" on public.tenants;
+create policy "workspace creators can read their new workspace" on public.tenants
+for select to authenticated using (created_by=(select auth.uid()));
+drop policy if exists "users create own workspaces" on public.tenants;
+create policy "users create own workspaces" on public.tenants
+for insert to authenticated with check (created_by=(select auth.uid()));
+drop policy if exists "workspace creators add initial owner membership" on public.tenant_members;
+create policy "workspace creators add initial owner membership" on public.tenant_members
+for insert to authenticated with check (
+ user_id=(select auth.uid()) and role='owner'
+ and exists(select 1 from public.tenants t where t.id=tenant_members.tenant_id
+   and t.created_by=(select auth.uid()))
+);
+alter function public.create_workspace_for_current_user(text) security invoker;
+revoke all on function public.create_workspace_for_current_user(text) from public,anon;
+grant execute on function public.create_workspace_for_current_user(text) to authenticated;
+
 -- Daily cleanup uses each store's configured retention period.
 create extension if not exists pg_cron with schema pg_catalog;
 grant usage on schema cron to postgres;
