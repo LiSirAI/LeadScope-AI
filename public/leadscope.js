@@ -34,7 +34,8 @@
       pagePath: location.pathname,
       source: params.get("utm_source"),
       medium: params.get("utm_medium"),
-      campaign: params.get("utm_campaign")
+      campaign: params.get("utm_campaign"),
+      consentGranted: true
     };
     try {
       await fetch(endpoint, {
