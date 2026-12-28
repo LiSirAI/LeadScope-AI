@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
 
 type Membership = { tenant_id: string; role: string };
-type Tenant = { id: string; name: string };
+type Tenant = { id: string; name: string; created_at: string };
 type WebsiteStore = {
   id: string;
   tenant_id: string;
@@ -34,7 +34,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
     .eq("user_id", user.id);
 
   const memberships = (membershipData ?? []) as Membership[];
-  const tenantIds = memberships.map((item) => item.tenant_id);
+  const tenantIds = [...new Set(memberships.map((item) => item.tenant_id))];
 
   let tenants: Tenant[] = [];
   let stores: WebsiteStore[] = [];
@@ -44,11 +44,20 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
   if (tenantIds.length > 0) {
     const { data: tenantData, error: tenantQueryError } = await supabase
       .from("tenants")
-      .select("id,name")
+      .select("id,name,created_at")
       .in("id", tenantIds)
-      .order("name");
+      .order("created_at", { ascending: true });
 
-    tenants = (tenantData ?? []) as Tenant[];
+    const rawTenants = (tenantData ?? []) as Tenant[];
+    const nameCounts = new Map<string, number>();
+    for (const tenant of rawTenants) {
+      const key = tenant.name.trim().toLocaleLowerCase();
+      nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
+    }
+    tenants = rawTenants.map((tenant) => {
+      const duplicateName = (nameCounts.get(tenant.name.trim().toLocaleLowerCase()) ?? 0) > 1;
+      return { ...tenant, name: duplicateName ? tenant.name + ' · ' + tenant.id.slice(0, 6) : tenant.name };
+    });
     tenantError = tenantQueryError?.message ?? null;
 
     const { data: storeData, error: storeQueryError } = await supabase
