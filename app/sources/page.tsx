@@ -155,10 +155,25 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           </div>
 
           {stores.length === 0 ? (
-            <div className="empty-state" id="install-code">
-              <h3>No registered website to configure</h3>
-              <p className="muted" id="connect-consent">First add a website above. Once saved, its tracking installation code and tracking on/off switch will appear here automatically.</p>
-              <p className="muted" id="tracking-control">After adding a website, its tracking controls will appear here. Tracking stays OFF until you enable it.</p>
+            <div className="source-step-stack">
+              <section className="setup-card source-step-placeholder" id="install-code">
+                <p className="eyebrow">STEP 2 · INSTALL TRACKING CODE</p>
+                <h3>Website installation</h3>
+                <p className="muted">This section will show the unique LeadScope tracking script and a Copy code button for each registered website.</p>
+                <p className="fineprint">Unavailable until you add and save a website in Step 1.</p>
+              </section>
+              <section className="setup-card source-step-placeholder" id="connect-consent">
+                <p className="eyebrow">STEP 3 · CONNECT VISITOR CONSENT</p>
+                <h3>Consent integration</h3>
+                <p className="muted">This section will provide separate Accept and Reject code snippets, with individual copy buttons, to connect to your website cookie banner.</p>
+                <p className="fineprint">Unavailable until you add and save a website in Step 1. Consent must never be assumed or enabled automatically.</p>
+              </section>
+              <section className="setup-card source-step-placeholder" id="tracking-control">
+                <p className="eyebrow">STEP 4 · TRACKING CONTROL</p>
+                <h3>Enable or disable tracking</h3>
+                <p className="muted">This section will show the tracking status and the Enable/Disable control for each registered website.</p>
+                <p className="fineprint">Unavailable until you add and save a website in Step 1. Tracking will remain OFF by default.</p>
+              </section>
             </div>
           ) : (
             <div className="source-grid">
