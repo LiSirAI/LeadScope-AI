@@ -137,6 +137,37 @@ with check (
   and l.tenant_id=conversions.tenant_id and l.store_id=conversions.store_id))
 );
 
+-- Remove unnecessary table-level powers; RLS does not protect these privileges.
+revoke truncate, references, trigger on all tables in schema public from public, anon, authenticated;
+revoke all on table public.tracking_rate_limits, public.lead_capture_limits from public, anon, authenticated;
+
+-- Store settings and visitor erasure use invoker rights with explicit owner/admin RLS.
+grant update on public.stores to authenticated;
+drop policy if exists "workspace admins update stores" on public.stores;
+create policy "workspace admins update stores" on public.stores
+for update to authenticated
+using (exists(select 1 from public.tenant_members tm where tm.tenant_id=stores.tenant_id
+  and tm.user_id=(select auth.uid()) and tm.role in ('owner','admin')))
+with check (exists(select 1 from public.tenant_members tm where tm.tenant_id=stores.tenant_id
+  and tm.user_id=(select auth.uid()) and tm.role in ('owner','admin')));
+
+grant delete on public.visitors to authenticated;
+drop policy if exists "workspace admins erase visitors" on public.visitors;
+create policy "workspace admins erase visitors" on public.visitors
+for delete to authenticated
+using (exists(select 1 from public.tenant_members tm where tm.tenant_id=visitors.tenant_id
+  and tm.user_id=(select auth.uid()) and tm.role in ('owner','admin')));
+
+alter function public.set_website_tracking(uuid,boolean) security invoker;
+alter function public.set_store_analytics_retention(uuid,integer) security invoker;
+alter function public.erase_visitor_data(uuid,uuid) security invoker;
+revoke all on function public.set_website_tracking(uuid,boolean) from public,anon;
+grant execute on function public.set_website_tracking(uuid,boolean) to authenticated;
+revoke all on function public.set_store_analytics_retention(uuid,integer) from public,anon;
+grant execute on function public.set_store_analytics_retention(uuid,integer) to authenticated;
+revoke all on function public.erase_visitor_data(uuid,uuid) from public,anon;
+grant execute on function public.erase_visitor_data(uuid,uuid) to authenticated;
+
 -- Daily cleanup uses each store's configured retention period.
 create extension if not exists pg_cron with schema pg_catalog;
 grant usage on schema cron to postgres;
