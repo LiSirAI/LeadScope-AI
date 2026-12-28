@@ -80,7 +80,7 @@ declare
   v_now timestamptz := now();
 begin
   if p_consent is distinct from true then
-    raise exception 'Explicit visitor consent is required';
+    raise exception 'Explicit contact consent is required';
   end if;
   if p_email is null or length(trim(p_email)) < 5 or length(p_email) > 254
      or p_email !~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+[.][A-Z]{2,}$' then
@@ -97,7 +97,7 @@ begin
 
   v_origin_host := lower(regexp_replace(split_part(split_part(p_origin, '://', 2), '/', 1), ':.*$', ''));
   select * into v_store from public.stores
-   where public_key = p_public_key and platform = 'website' and tracking_enabled = true;
+   where public_key = p_public_key and platform = 'website';
   if not found or v_store.domain is null or lower(regexp_replace(v_store.domain, '^www[.]', '')) <> lower(regexp_replace(v_origin_host, '^www[.]', '')) then
     raise exception 'Website source is not enabled or Origin does not match';
   end if;
