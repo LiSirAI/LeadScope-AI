@@ -55,6 +55,8 @@ using (exists(select 1 from public.tenant_members tm where tm.tenant_id=campaign
 with check (exists(select 1 from public.tenant_members tm where tm.tenant_id=campaigns.tenant_id
   and tm.user_id=(select auth.uid()) and tm.role in ('owner','admin','sales')));
 
+alter function public.create_website_store(uuid,text,text) set search_path = pg_catalog;
+alter function public.create_tracking_campaign(uuid,uuid,text,text,text,text) set search_path = pg_catalog;
 alter function public.create_website_store(uuid,text,text) security invoker;
 alter function public.create_tracking_campaign(uuid,uuid,text,text,text,text) security invoker;
 revoke all on function public.create_website_store(uuid,text,text) from public, anon;
