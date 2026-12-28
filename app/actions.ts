@@ -203,6 +203,40 @@ export async function eraseLeadPersonalData(formData: FormData) {
   redirect("/leads?erased=1");
 }
 
+export async function setStoreAnalyticsRetention(formData: FormData) {
+  const storeId = value(formData, "store_id");
+  const days = Number(value(formData, "retention_days"));
+  if (!/^[0-9a-f-]{36}$/i.test(storeId) || !Number.isInteger(days) || days < 30 || days > 730) {
+    redirect("/privacy?error=Retention%20must%20be%20between%2030%20and%20730%20days");
+  }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase.rpc("set_store_analytics_retention", {
+    p_store_id: storeId,
+    p_retention_days: days
+  });
+  if (error) redirect("/privacy?error=" + encodeURIComponent(error.message));
+  redirect("/privacy?retention_updated=1");
+}
+
+export async function eraseVisitorData(formData: FormData) {
+  const storeId = value(formData, "store_id");
+  const visitorId = value(formData, "visitor_id");
+  if (!/^[0-9a-f-]{36}$/i.test(storeId) || !/^[0-9a-f-]{36}$/i.test(visitorId) || value(formData, "confirm") !== "erase") {
+    redirect("/privacy?error=Confirm%20visitor%20data%20erasure");
+  }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase.rpc("erase_visitor_data", {
+    p_store_id: storeId,
+    p_visitor_id: visitorId
+  });
+  if (error) redirect("/privacy?error=" + encodeURIComponent(error.message));
+  redirect("/privacy?visitor_erased=1");
+}
+
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   const supabase = await createClient();
