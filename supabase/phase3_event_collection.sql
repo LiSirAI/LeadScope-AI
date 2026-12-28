@@ -72,7 +72,7 @@ begin
   v_host := regexp_replace(v_host, '^www[.]', '');
   v_domain := regexp_replace(regexp_replace(v_domain, ':[0-9]+$', ''), '^www[.]', '');
 
-  if v_host = '' or v_domain = '' or v_host <> v_domain then
+  if coalesce(v_host, '') = '' or coalesce(v_domain, '') = '' or v_host is distinct from v_domain then
     raise exception 'Website origin does not match the registered domain' using errcode = '42501';
   end if;
 
