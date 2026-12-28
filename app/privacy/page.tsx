@@ -16,12 +16,13 @@ export default async function PrivacyPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: memberships } = await supabase.from("tenant_members").select("tenant_id").eq("user_id", user.id);
-  const tenantIds = [...new Set((memberships ?? []).map((item) => item.tenant_id))];
-  if (!tenantIds.length) {
-    return <main className="dashboard"><section className="content"><h1>Privacy controls</h1><p className="muted">Create or join a workspace first.</p><Link href="/">Return to dashboard</Link></section></main>;
+  const { data: memberships } = await supabase.from("tenant_members").select("tenant_id,role").eq("user_id", user.id);
+  const adminMemberships = (memberships ?? []).filter((item) => item.role === "owner" || item.role === "admin");
+  if (!adminMemberships.length) {
+    return <main className="dashboard"><section className="content"><h1>Privacy controls</h1><p className="muted">Only workspace owners and admins can view visitor records or manage retention and erasure.</p><Link href="/">Return to dashboard</Link></section></main>;
   }
 
+  const tenantIds = [...new Set(adminMemberships.map((item) => item.tenant_id))];
   const tenantId = tenantIds.includes(params.workspace ?? "") ? params.workspace! : tenantIds[0];
   const { data: storeRows, error: storeError } = await supabase
     .from("stores")
