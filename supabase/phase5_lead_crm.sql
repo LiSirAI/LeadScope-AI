@@ -755,6 +755,7 @@ create or replace function public.set_store_analytics_retention(
   p_retention_days integer
 ) returns void
 language plpgsql
+security definer
 set search_path = pg_catalog
 as $$
 begin
@@ -836,6 +837,7 @@ create or replace function public.erase_visitor_data(
   p_visitor_id uuid
 ) returns boolean
 language plpgsql
+security definer
 set search_path = pg_catalog
 as $$
 begin
