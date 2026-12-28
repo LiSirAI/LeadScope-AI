@@ -115,6 +115,62 @@ export async function setWebsiteTracking(formData: FormData) {
   redirect(`/sources?updated=${enabled ? "enabled" : "disabled"}`);
 }
 
+
+export async function createLead(formData: FormData) {
+  const tenantId = value(formData, "tenant_id");
+  const storeId = value(formData, "store_id");
+  const name = value(formData, "full_name");
+  const email = value(formData, "email").toLowerCase();
+  const phone = value(formData, "phone");
+  const message = value(formData, "message");
+  if (!tenantId || !storeId || (!email && !phone) || name.length > 160 || email.length > 254 || phone.length > 50 || message.length > 3000) {
+    redirect("/leads?error=Please%20provide%20a%20name%20and%20at%20least%20an%20email%20or%20phone");
+  }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: member } = await supabase.from("tenant_members").select("tenant_id").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!member) redirect("/leads?error=Workspace%20access%20denied");
+  const { data: store } = await supabase.from("stores").select("id").eq("id", storeId).eq("tenant_id", tenantId).maybeSingle();
+  if (!store) redirect("/leads?error=Invalid%20website%20source");
+  const { error } = await supabase.from("leads").insert({
+    tenant_id: tenantId, store_id: storeId, full_name: name || null,
+    email: email || null, phone: phone || null, message: message || null,
+    source: "manual", status: "new",
+    contact_data: { name: name || null, email: email || null, phone: phone || null }
+  });
+  if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
+  redirect("/leads?created=1");
+}
+
+export async function updateLeadStatus(formData: FormData) {
+  const leadId = value(formData, "lead_id");
+  const status = value(formData, "status");
+  if (!/^[0-9a-f-]{36}$/i.test(leadId) || !["new","contacted","qualified","won","lost","deleted"].includes(status)) {
+    redirect("/leads?error=Invalid%20lead%20or%20status");
+  }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { error } = await supabase.from("leads").update({ status, updated_at: new Date().toISOString() }).eq("id", leadId);
+  if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
+  redirect("/leads?updated=1");
+}
+
+export async function addLeadNote(formData: FormData) {
+  const leadId = value(formData, "lead_id");
+  const body = value(formData, "body");
+  if (!/^[0-9a-f-]{36}$/i.test(leadId) || body.length < 1 || body.length > 5000) redirect("/leads?error=Note%20must%20be%201-5000%20characters");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: lead } = await supabase.from("leads").select("id,tenant_id").eq("id", leadId).maybeSingle();
+  if (!lead) redirect("/leads?error=Lead%20not%20found");
+  const { error } = await supabase.from("lead_notes").insert({ tenant_id: lead.tenant_id, lead_id: lead.id, author_user_id: user.id, body });
+  if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
+  redirect("/leads?note_added=1");
+}
+
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   const supabase = await createClient();
