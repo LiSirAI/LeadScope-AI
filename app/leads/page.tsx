@@ -28,7 +28,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const { data: storeRows } = await supabase.from("stores").select("id,tenant_id,name,domain").eq("tenant_id", tenantId).order("created_at", { ascending: false });
   const stores = (storeRows ?? []) as Store[];
   let leadQuery = supabase.from("leads").select("id,tenant_id,store_id,full_name,email,phone,message,source,status,created_at,updated_at").eq("tenant_id", tenantId).neq("status","deleted").order("created_at", { ascending: false }).limit(200);
-  const q = (params.q ?? "").trim().slice(0,100);
+  const q = (params.q ?? "").replace(/[(),%]/g, " ").trim().slice(0,100);
   if (q) leadQuery = leadQuery.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`);
   const { data: leadRows, error: leadError } = await leadQuery;
   const leads = (leadRows ?? []) as Lead[];
