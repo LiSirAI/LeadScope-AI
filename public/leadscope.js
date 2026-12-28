@@ -9,6 +9,10 @@
 
   let started = false;
   let lastPath = location.pathname + location.search;
+  let activeSince = 0;
+  let accumulatedMs = 0;
+  let heartbeatTimer = null;
+
   const endpoint = new URL("/api/track", script.src).toString();
   const visitorStorageKey = "leadscope_visitor";
   const sessionStorageKey = "leadscope_session";
@@ -53,10 +57,9 @@
     return { source, medium, campaign: utmCampaign };
   };
 
-  const send = async (eventType, pagePath = location.pathname) => {
+  const send = async (eventType, pagePath = location.pathname, activeSeconds = 0) => {
     if (!started) return;
     try {
-      // These identifiers are accessed only after consent has been granted.
       const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
       const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
       const tags = attribution();
@@ -72,7 +75,8 @@
           source: tags.source,
           medium: tags.medium,
           campaign: tags.campaign,
-          consentGranted: true
+          consentGranted: true,
+          activeSeconds
         }),
         keepalive: true
       });
@@ -81,9 +85,51 @@
     }
   };
 
+  const flushActiveTime = () => {
+    if (!started) return;
+    if (activeSince) {
+      accumulatedMs += Math.max(0, performance.now() - activeSince);
+      activeSince = performance.now();
+    }
+    const seconds = Math.min(30, Math.floor(accumulatedMs / 1000));
+    if (seconds > 0) {
+      accumulatedMs -= seconds * 1000;
+      send("heartbeat", location.pathname, seconds);
+    }
+  };
+
+  const startActiveClock = () => {
+    if (!started || document.visibilityState !== "visible" || activeSince) return;
+    activeSince = performance.now();
+    if (heartbeatTimer === null) {
+      heartbeatTimer = window.setInterval(flushActiveTime, 30000);
+    }
+  };
+
+  const stopActiveClock = (flush = true) => {
+    if (activeSince) {
+      accumulatedMs += Math.max(0, performance.now() - activeSince);
+      activeSince = 0;
+    }
+    if (heartbeatTimer !== null) {
+      window.clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (flush && started) {
+      const seconds = Math.min(30, Math.floor(accumulatedMs / 1000));
+      if (seconds > 0) {
+        accumulatedMs -= seconds * 1000;
+        send("heartbeat", location.pathname, seconds);
+      }
+    } else {
+      accumulatedMs = 0;
+    }
+  };
+
   const trackCurrentPage = () => {
     const currentPath = location.pathname + location.search;
     if (currentPath === lastPath) return;
+    flushActiveTime();
     lastPath = currentPath;
     send("page_view", location.pathname);
   };
@@ -97,15 +143,19 @@
         window.LeadScopeAI = { getContext: () => started ? { visitorId: anonymousId, sessionId } : null };
         lastPath = location.pathname + location.search;
         send("page_view", location.pathname);
+        startActiveClock();
       } catch {
         // Storage can be blocked by browser privacy settings; never disrupt the host site.
         started = false;
+        stopActiveClock(false);
         window.LeadScopeAI = undefined;
       }
     }
 
     if (event.detail?.granted === false) {
+      // Stop first so withdrawing consent never sends a final tracking request.
       started = false;
+      stopActiveClock(false);
       window.LeadScopeAI = undefined;
       try {
         window.localStorage.removeItem(visitorStorageKey);
@@ -116,7 +166,12 @@
     }
   });
 
-  // Support normal navigation and common single-page-app route changes.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") stopActiveClock();
+    else startActiveClock();
+  });
+  window.addEventListener("pagehide", () => stopActiveClock());
+
   window.addEventListener("popstate", trackCurrentPage);
   window.addEventListener("hashchange", trackCurrentPage);
 
