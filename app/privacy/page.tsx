@@ -66,7 +66,7 @@ export default async function PrivacyPage({
       </section>
       <section className="source-section">
         <div className="section-heading"><h2>Visitor data</h2><span className="count-pill">Latest {visitors.length} · max 100</span></div>
-        <p className="fineprint">Erasing a visitor deletes that visitor record and cascades to its sessions and events. Any CRM lead remains, but its visitor/session links are cleared. Erase lead contact details separately from Leads &amp; CRM.</p>
+        <p className="fineprint">Erasing a visitor deletes that visitor record and cascades to its sessions and events. When a visitor withdraws tracking consent through your connected cookie banner, the tracker also sends a session-verified server-side deletion request; if the browser is offline, the configured retention schedule remains the fallback. Any CRM lead remains, but its visitor/session links are cleared. Contact consent is separate, so erase lead personal data separately from Leads &amp; CRM.</p>
         {visitorError && <p className="notice error">Could not load visitor records: {visitorError.message}</p>}
         {!visitors.length ? <div className="empty-state"><p className="muted">No visitor records found for this workspace.</p></div> :
           <div className="lead-list">{visitors.map((visitor) => <article className="setup-card" key={visitor.id}>
