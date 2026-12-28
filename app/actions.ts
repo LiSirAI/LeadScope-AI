@@ -1,0 +1,87 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+function value(formData: FormData, key: string) {
+  return String(formData.get(key) ?? "").trim();
+}
+
+export async function signUp(formData: FormData) {
+  const email = value(formData, "email").toLowerCase();
+  const password = value(formData, "password");
+  const supabase = await createClient();
+
+  if (!email || password.length < 8) {
+    redirect("/signup?error=Please%20enter%20a%20valid%20email%20and%20a%20password%20of%20at%20least%208%20characters");
+  }
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: `${siteUrl}/auth/callback` }
+  });
+
+  if (error) redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+  if (data.session) redirect("/");
+  redirect("/check-email");
+}
+
+export async function signIn(formData: FormData) {
+  const email = value(formData, "email").toLowerCase();
+  const password = value(formData, "password");
+  const supabase = await createClient();
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
+  redirect("/");
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
+
+export async function createWorkspace(formData: FormData) {
+  const name = value(formData, "name");
+  if (name.length < 2 || name.length > 80) {
+    redirect("/?error=Workspace%20name%20must%20be%202%20to%2080%20characters");
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("create_workspace_for_current_user", {
+    workspace_name: name
+  });
+
+  if (error) {
+    redirect(`/?error=${encodeURIComponent(error.message)}`);
+  }
+  redirect("/?created=1");
+}
+
+export async function requestPasswordReset(formData: FormData) {
+  const email = value(formData, "email").toLowerCase();
+  const supabase = await createClient();
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${siteUrl}/auth/callback?next=/update-password`
+  });
+  if (error) redirect(`/forgot-password?error=${encodeURIComponent(error.message)}`);
+  redirect("/check-email");
+}
+
+export async function updatePassword(formData: FormData) {
+  const password = value(formData, "password");
+  if (password.length < 8) redirect("/update-password?error=Password%20must%20be%20at%20least%208%20characters");
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) redirect(`/update-password?error=${encodeURIComponent(error.message)}`);
+  redirect("/?password_updated=1");
+}
