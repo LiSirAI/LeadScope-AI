@@ -37,7 +37,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? "Website";
   const count = (status: string) => leads.filter((l) => l.status === status).length;
   return <main className="dashboard">
-    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/analytics">Analytics</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
+    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/analytics">Analytics</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
     <section className="content">
       <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Leads &amp; customers</h1>
       <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown.</p>
