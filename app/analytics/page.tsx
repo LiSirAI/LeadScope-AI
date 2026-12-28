@@ -167,7 +167,8 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
           <Metric label="Leads" value={leads.length} note="Saved business enquiries" />
           <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
-          <Metric label="Conversion rate" value={conversionRate} note="Conversions divided by all sessions" />\n          <Metric label="Recorded revenue" value={revenueSummary} note="Won lead values; currencies shown separately" />
+          <Metric label="Conversion rate" value={conversionRate} note="Conversions divided by all sessions" />
+          <Metric label="Recorded revenue" value={revenueSummary} note="Won lead values; currencies shown separately" />
         </div>
         <section className="analytics-panel">
           <div className="section-heading"><h2>Traffic trend</h2><span className="count-pill">Last 14 days</span></div>
