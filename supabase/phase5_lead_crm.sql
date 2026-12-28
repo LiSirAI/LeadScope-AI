@@ -294,3 +294,91 @@ with check (
 );
 
 grant select, insert, update on public.conversions to authenticated;
+
+
+-- Atomically update a CRM lead and its won-conversion record.
+-- This avoids a lead being marked as won while its revenue write fails.
+create or replace function public.update_lead_status_and_conversion(
+  p_lead_id uuid,
+  p_status text,
+  p_estimated_value numeric,
+  p_currency text
+) returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_lead public.leads%rowtype;
+  v_conversion_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  if p_status not in ('new', 'contacted', 'qualified', 'won', 'lost', 'deleted') then
+    raise exception 'Invalid lead status';
+  end if;
+
+  if p_estimated_value is not null and (
+    p_estimated_value < 0
+    or p_estimated_value > 1000000000
+    or p_currency !~ '^[A-Z]{3}$'
+  ) then
+    raise exception 'Invalid conversion amount or currency';
+  end if;
+
+  select * into v_lead
+  from public.leads
+  where id = p_lead_id
+  for update;
+
+  if not found then
+    raise exception 'Lead not found';
+  end if;
+
+  if not exists (
+    select 1 from public.tenant_members tm
+    where tm.tenant_id = v_lead.tenant_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner', 'admin', 'sales')
+  ) then
+    raise exception 'CRM write permission denied' using errcode = '42501';
+  end if;
+
+  update public.leads
+  set status = p_status,
+      updated_at = now(),
+      estimated_value = coalesce(p_estimated_value, estimated_value),
+      currency = case when p_estimated_value is not null then p_currency else currency end
+  where id = p_lead_id;
+
+  if p_status = 'won' and p_estimated_value is not null then
+    select id into v_conversion_id
+    from public.conversions
+    where lead_id = p_lead_id
+      and conversion_type = 'lead_won'
+    order by converted_at desc
+    limit 1
+    for update;
+
+    if v_conversion_id is null then
+      insert into public.conversions (
+        tenant_id, store_id, lead_id, conversion_type,
+        value, currency, attribution_model, converted_at
+      ) values (
+        v_lead.tenant_id, v_lead.store_id, v_lead.id, 'lead_won',
+        p_estimated_value, p_currency, 'last_non_direct', now()
+      );
+    else
+      update public.conversions
+      set value = p_estimated_value,
+          currency = p_currency,
+          converted_at = now()
+      where id = v_conversion_id;
+    end if;
+  end if;
+end;
+$$;
+
+revoke all on function public.update_lead_status_and_conversion(uuid, text, numeric, text) from public;
+grant execute on function public.update_lead_status_and_conversion(uuid, text, numeric, text) to authenticated;
