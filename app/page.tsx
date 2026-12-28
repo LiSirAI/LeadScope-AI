@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createWorkspace, signOut } from "@/app/actions";
 
@@ -33,7 +34,7 @@ export default async function Home({ searchParams }: HomeProps) {
     redirect("/login");
   }
 
-  const { data: membershipData } = await supabase
+  const { data: membershipData, error: membershipError } = await supabase
     .from("tenant_members")
     .select("tenant_id,role")
     .eq("user_id", user.id);
@@ -44,15 +45,17 @@ export default async function Home({ searchParams }: HomeProps) {
   const ids = memberships.map((membership) => membership.tenant_id);
 
   let tenants: Tenant[] = [];
+  let tenantError: string | null = null;
 
   if (ids.length > 0) {
-    const { data: tenantData } = await supabase
+    const { data: tenantData, error: tenantQueryError } = await supabase
       .from("tenants")
       .select("id,name,created_at")
       .in("id", ids)
       .order("created_at", { ascending: true });
 
     tenants = (tenantData ?? []) as Tenant[];
+    tenantError = tenantQueryError?.message ?? null;
   }
 
   return (
@@ -66,7 +69,7 @@ export default async function Home({ searchParams }: HomeProps) {
         </div>
 
         <div className="user-area">
-          <a href="/sources">Website sources</a>
+          <Link href="/sources">Website sources</Link>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">Sign out</button>
@@ -87,6 +90,10 @@ export default async function Home({ searchParams }: HomeProps) {
           Understand where visitors come from, what they do, and
           which journeys lead to real business outcomes.
         </p>
+
+        {(membershipError || tenantError) && (
+          <p className="notice error">Workspace loading error: {membershipError?.message ?? tenantError}</p>
+        )}
 
         {params.error && (
           <p className="notice error">{params.error}</p>
@@ -125,9 +132,9 @@ export default async function Home({ searchParams }: HomeProps) {
                 <p className="fineprint">
                   Workspace ID: {tenant.id}
                 </p>
-                <a className="action-link" href="/sources">
+                <Link className="action-link" href="/sources">
                   Manage website sources ↗
-                </a>
+                </Link>
               </article>
             ))}
           </div>
