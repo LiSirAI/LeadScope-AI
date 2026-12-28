@@ -89,7 +89,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("leads").select("id,status,created_at").eq("tenant_id", tenantId),
-    supabase.from("conversions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
+    supabase.from("conversions").select("id,value,currency", { count: "exact" }).eq("tenant_id", tenantId),
     supabase.from("sessions").select("id,started_at,source,medium,campaign,landing_page").eq("tenant_id", tenantId).gte("started_at", sinceIso).order("started_at", { ascending: true }).limit(2000),
     supabase.from("events").select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId).gte("occurred_at", sinceIso).order("occurred_at", { ascending: false }).limit(2000),
     supabase.from("stores").select("id,name,domain").eq("tenant_id", tenantId).eq("platform", "website")
@@ -101,7 +101,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const leads = (leadResult.data ?? []) as LeadRow[];
   const stores = (storeResult.data ?? []) as StoreRow[];
   const sessionTotal = sessionCountResult.count ?? 0;
-  const conversionTotal = conversionResult.count ?? 0;
+  const conversionTotal = conversionResult.count ?? 0;\n  const revenueByCurrency = new Map<string, number>();\n  for (const conversion of conversionResult.data ?? []) {\n    if (conversion.value !== null) {\n      const currency = (conversion.currency || "EUR").trim();\n      revenueByCurrency.set(currency, (revenueByCurrency.get(currency) ?? 0) + Number(conversion.value));\n    }\n  }\n  const revenueSummary = revenueByCurrency.size === 0 ? "—" : [...revenueByCurrency.entries()].map(([currency, amount]) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)).join(" · ");
   const dailyMap = new Map<string, number>();
   for (let i = 0; i < 14; i++) {
     const date = new Date(since);
@@ -150,7 +150,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
           <Metric label="Leads" value={leads.length} note="Saved business enquiries" />
           <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
-          <Metric label="Conversion rate" value={conversionRate} note="Conversions divided by all sessions" />
+          <Metric label="Conversion rate" value={conversionRate} note="Conversions divided by all sessions" />\n          <Metric label="Recorded revenue" value={revenueSummary} note="Won lead values; currencies shown separately" />
         </div>
         <section className="analytics-panel">
           <div className="section-heading"><h2>Traffic trend</h2><span className="count-pill">Last 14 days</span></div>
