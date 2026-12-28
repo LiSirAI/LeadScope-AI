@@ -12,6 +12,23 @@ alter table public.leads
   add column if not exists currency char(3),
   add column if not exists consent_at timestamptz;
 
+alter table public.stores
+  add column if not exists analytics_retention_days integer not null default 180;
+
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'stores_analytics_retention_days_check'
+      and conrelid = 'public.stores'::regclass
+  ) then
+    alter table public.stores
+      add constraint stores_analytics_retention_days_check
+      check (analytics_retention_days between 30 and 730);
+  end if;
+end
+$;
+
 create index if not exists idx_leads_tenant_created
   on public.leads(tenant_id, created_at desc);
 create index if not exists idx_leads_store_email
@@ -730,3 +747,117 @@ $$;
 
 revoke all on function public.erase_lead_personal_data(uuid) from public;
 grant execute on function public.erase_lead_personal_data(uuid) to authenticated;
+
+
+-- Workspace owners can choose an analytics retention period (30-730 days).
+create or replace function public.set_store_analytics_retention(
+  p_store_id uuid,
+  p_retention_days integer
+) returns void
+language plpgsql
+set search_path = pg_catalog
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if p_retention_days is null or p_retention_days < 30 or p_retention_days > 730 then
+    raise exception 'Retention must be between 30 and 730 days';
+  end if;
+  if not exists (
+    select 1 from public.stores s
+    join public.tenant_members tm on tm.tenant_id = s.tenant_id
+    where s.id = p_store_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner', 'admin')
+  ) then
+    raise exception 'Only workspace owners or admins may change retention'
+      using errcode = '42501';
+  end if;
+  update public.stores
+  set analytics_retention_days = p_retention_days
+  where id = p_store_id;
+end;
+$$;
+
+revoke all on function public.set_store_analytics_retention(uuid, integer) from public;
+grant execute on function public.set_store_analytics_retention(uuid, integer) to authenticated;
+
+-- Delete visitor-level analytics records after each store's configured retention period.
+-- Schedule this function daily with Supabase Cron; it is not self-scheduling.
+create or replace function public.purge_expired_analytics_data()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog
+as $$
+declare
+  v_events bigint := 0;
+  v_sessions bigint := 0;
+  v_visitors bigint := 0;
+begin
+  delete from public.events e
+  using public.stores s
+  where e.store_id = s.id
+    and e.occurred_at < now() - make_interval(days => s.analytics_retention_days);
+  get diagnostics v_events = row_count;
+
+  delete from public.sessions ss
+  using public.stores s
+  where ss.store_id = s.id
+    and ss.started_at < now() - make_interval(days => s.analytics_retention_days);
+  get diagnostics v_sessions = row_count;
+
+  delete from public.visitors v
+  using public.stores s
+  where v.store_id = s.id
+    and v.last_seen_at < now() - make_interval(days => s.analytics_retention_days);
+  get diagnostics v_visitors = row_count;
+
+  delete from public.tracking_rate_limits
+  where bucket_start < now() - interval '2 days';
+  delete from public.lead_capture_limits
+  where window_started_at < now() - interval '2 days';
+
+  return jsonb_build_object(
+    'events_deleted', v_events,
+    'sessions_deleted', v_sessions,
+    'visitors_deleted', v_visitors
+  );
+end;
+$$;
+
+revoke all on function public.purge_expired_analytics_data() from public, anon, authenticated;
+grant execute on function public.purge_expired_analytics_data() to service_role;
+
+-- Workspace owners/admins can erase an identified visitor and the associated event/session history.
+create or replace function public.erase_visitor_data(
+  p_store_id uuid,
+  p_visitor_id uuid
+) returns boolean
+language plpgsql
+set search_path = pg_catalog
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.stores s
+    join public.tenant_members tm on tm.tenant_id = s.tenant_id
+    where s.id = p_store_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner', 'admin')
+  ) then
+    raise exception 'Only workspace owners or admins may erase visitor data'
+      using errcode = '42501';
+  end if;
+
+  delete from public.visitors
+  where id = p_visitor_id and store_id = p_store_id;
+  return found;
+end;
+$$;
+
+revoke all on function public.erase_visitor_data(uuid, uuid) from public;
+grant execute on function public.erase_visitor_data(uuid, uuid) to authenticated;
