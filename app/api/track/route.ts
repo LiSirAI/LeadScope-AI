@@ -12,6 +12,7 @@ type TrackPayload = {
   source?: string | null;
   medium?: string | null;
   campaign?: string | null;
+  consentGranted?: boolean;
 };
 
 export async function POST(request: NextRequest) {
@@ -41,6 +42,7 @@ export async function POST(request: NextRequest) {
     !/^[a-zA-Z0-9-]{16,80}$/.test(anonymousId) ||
     !/^[0-9a-f-]{36}$/i.test(sessionId) ||
     (eventType !== "page_view" && eventType !== "click") ||
+    payload.consentGranted !== true ||
     typeof payload.pagePath !== "string" ||
     !payload.pagePath.startsWith("/") ||
     payload.pagePath.length > 500
@@ -75,7 +77,8 @@ export async function POST(request: NextRequest) {
     p_client_ip: forwardedIp,
     p_source: payload.source ?? null,
     p_medium: payload.medium ?? null,
-    p_campaign: payload.campaign ?? null
+    p_campaign: payload.campaign ?? null,
+    p_consent_granted: payload.consentGranted === true
   });
 
   if (error) {
