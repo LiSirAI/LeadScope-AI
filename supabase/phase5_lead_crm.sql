@@ -15,7 +15,7 @@ alter table public.leads
 alter table public.stores
   add column if not exists analytics_retention_days integer not null default 180;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -27,7 +27,7 @@ begin
       check (analytics_retention_days between 30 and 730);
   end if;
 end
-$;
+$$;
 
 create index if not exists idx_leads_tenant_created
   on public.leads(tenant_id, created_at desc);
@@ -127,7 +127,7 @@ create or replace function public.capture_public_lead(
 language plpgsql
 security definer
 set search_path = pg_catalog
-as $
+as $$
 declare
   v_store public.stores%rowtype;
   v_origin_host text;
@@ -160,7 +160,11 @@ begin
   if p_origin is null or position('://' in p_origin) = 0 then
     raise exception 'A valid website Origin is required';
   end if;
-  if p_request_fingerprint is null or p_request_fingerprint !~ '^[a-f0-9]{64}
+  if p_request_fingerprint is null or p_request_fingerprint !~ '^[a-f0-9]{64}$' then
+    raise exception 'A valid request fingerprint is required';
+  end if;
+
+  select * into v_store
   from public.stores
   where public_key = p_public_key
     and platform = 'website'
@@ -357,263 +361,6 @@ create or replace function public.update_lead_status_and_conversion(
 ) returns void
 language plpgsql
 set search_path = pg_catalog
-as $
-declare
-  v_lead public.leads%rowtype;
-  v_conversion_id uuid;
-begin
-  if auth.uid() is null then
-    raise exception 'Authentication required' using errcode = '42501';
-  end if;
-
-  if p_status not in ('new', 'contacted', 'qualified', 'won', 'lost', 'deleted') then
-    raise exception 'Invalid lead status';
-  end if;
-
-  if p_estimated_value is not null and (
-    p_estimated_value < 0
-    or p_estimated_value > 1000000000
-    or coalesce(p_currency, '') !~ '^[A-Z]{3}$'
-  ) then
-    raise exception 'Invalid conversion amount or currency';
-  end if;
-
-  select * into v_lead
-  from public.leads
-  where id = p_lead_id
-  for update;
-
-  if not found then
-    raise exception 'Lead not found';
-  end if;
-
-  if not exists (
-    select 1 from public.tenant_members tm
-    where tm.tenant_id = v_lead.tenant_id
-      and tm.user_id = auth.uid()
-      and tm.role in ('owner', 'admin', 'sales')
-  ) then
-    raise exception 'CRM write permission denied' using errcode = '42501';
-  end if;
-
-  update public.leads
-  set status = p_status,
-      updated_at = now(),
-      estimated_value = coalesce(p_estimated_value, estimated_value),
-      currency = case when p_estimated_value is not null then p_currency else currency end
-  where id = p_lead_id;
-
-  if p_status = 'won' and p_estimated_value is not null then
-    select id into v_conversion_id
-    from public.conversions
-    where lead_id = p_lead_id
-      and conversion_type = 'lead_won'
-    order by converted_at desc
-    limit 1
-    for update;
-
-    if v_conversion_id is null then
-      insert into public.conversions (
-        tenant_id, store_id, lead_id, conversion_type,
-        value, currency, attribution_model, converted_at
-      ) values (
-        v_lead.tenant_id, v_lead.store_id, v_lead.id, 'lead_won',
-        p_estimated_value, p_currency, 'last_non_direct', now()
-      );
-    else
-      update public.conversions
-      set value = p_estimated_value,
-          currency = p_currency,
-          converted_at = now()
-      where id = v_conversion_id;
-    end if;
-  end if;
-end;
-$$;
-
-revoke all on function public.update_lead_status_and_conversion(uuid, text, numeric, text) from public;
-grant execute on function public.update_lead_status_and_conversion(uuid, text, numeric, text) to authenticated;
- then
-    raise exception 'A valid request fingerprint is required';
-  end if;
-
-  select * into v_store
-  from public.stores
-  where public_key = p_public_key
-    and platform = 'website'
-  limit 1;
-
-  if not found then
-    raise exception 'Website source was not found';
-  end if;
-
-  v_origin_host := lower(
-    regexp_replace(
-      split_part(split_part(p_origin, '://', 2), '/', 1),
-      ':[0-9]+$', ''
-    )
-  );
-  v_store.domain := lower(
-    split_part(
-      regexp_replace(trim(coalesce(v_store.domain, '')), '^https?://', '', 'i'),
-      '/', 1
-    )
-  );
-  v_store.domain := regexp_replace(v_store.domain, ':[0-9]+$', '');
-  v_origin_host := regexp_replace(v_origin_host, '^www[.]', '');
-  v_store.domain := regexp_replace(v_store.domain, '^www[.]', '');
-
-  if v_store.domain = '' or v_origin_host = '' or v_store.domain <> v_origin_host then
-    raise exception 'Website Origin does not match the registered domain';
-  end if;
-
-  -- Maximum five submissions per email and website per minute.
-  v_rate_key := encode(
-    digest(v_store.id::text || ':' || lower(trim(p_email)), 'sha256'),
-    'hex'
-  );
-  insert into public.lead_capture_limits(id, window_started_at, request_count)
-  values (v_rate_key, v_now, 1)
-  on conflict (id) do update set
-    request_count = case
-      when public.lead_capture_limits.window_started_at < v_now - interval '1 minute'
-        then 1
-      else public.lead_capture_limits.request_count + 1
-    end,
-    window_started_at = case
-      when public.lead_capture_limits.window_started_at < v_now - interval '1 minute'
-        then v_now
-      else public.lead_capture_limits.window_started_at
-    end;
-
-  if (select request_count from public.lead_capture_limits where id = v_rate_key) > 5 then
-    raise exception 'Too many submissions. Please try again later';
-  end if;
-
-  delete from public.lead_capture_limits
-  where window_started_at < v_now - interval '2 days';
-
-  if p_visitor_id is not null then
-    select id into v_visitor_id
-    from public.visitors
-    where store_id = v_store.id and anonymous_id = p_visitor_id
-    limit 1;
-  end if;
-
-  select id into v_lead_id
-  from public.leads
-  where store_id = v_store.id
-    and lower(email) = lower(trim(p_email))
-    and status <> 'deleted'
-  order by created_at desc
-  limit 1;
-
-  if v_lead_id is null then
-    insert into public.leads (
-      tenant_id, store_id, visitor_id, session_id,
-      full_name, email, phone, message, source, status,
-      contact_data, consent_at
-    )
-    values (
-      v_store.tenant_id,
-      v_store.id,
-      v_visitor_id,
-      case
-        when exists (
-          select 1 from public.sessions s
-          where s.id = p_session_id
-            and s.store_id = v_store.id
-            and (v_visitor_id is null or s.visitor_id = v_visitor_id)
-        ) then p_session_id
-        else null
-      end,
-      nullif(trim(p_name), ''),
-      lower(trim(p_email)),
-      nullif(trim(p_phone), ''),
-      nullif(trim(p_message), ''),
-      coalesce(
-        (select s.source from public.sessions s
-         where s.id = p_session_id and s.store_id = v_store.id),
-        'website form'
-      ),
-      'new',
-      jsonb_build_object(
-        'name', nullif(trim(p_name), ''),
-        'email', lower(trim(p_email)),
-        'phone', nullif(trim(p_phone), '')
-      ),
-      v_now
-    )
-    returning id into v_lead_id;
-  else
-    update public.leads
-    set full_name = coalesce(nullif(trim(p_name), ''), full_name),
-        phone = coalesce(nullif(trim(p_phone), ''), phone),
-        message = coalesce(nullif(trim(p_message), ''), message),
-        visitor_id = coalesce(visitor_id, v_visitor_id),
-        updated_at = v_now,
-        consent_at = coalesce(consent_at, v_now)
-    where id = v_lead_id;
-  end if;
-
-  return v_lead_id;
-end;
-$$;
-
-revoke all on function public.capture_public_lead(
-  uuid, text, text, text, text, text, uuid, text, boolean
-) from public;
-grant execute on function public.capture_public_lead(
-  uuid, text, text, text, text, text, uuid, text, boolean
-) to anon, authenticated;
-
--- Conversion records can only be created/edited within the member's workspace.
-drop policy if exists "members add conversions" on public.conversions;
-create policy "members add conversions" on public.conversions
-for insert to authenticated
-with check (
-  exists (select 1 from public.tenant_members tm where tm.tenant_id = conversions.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales'))
-  and (
-    lead_id is null
-    or exists (
-      select 1 from public.leads l
-      where l.id = lead_id
-        and l.tenant_id = conversions.tenant_id
-        and l.store_id = conversions.store_id
-    )
-  )
-);
-
-drop policy if exists "members update conversions" on public.conversions;
-create policy "members update conversions" on public.conversions
-for update to authenticated
-using (exists (select 1 from public.tenant_members tm where tm.tenant_id = conversions.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales')))
-with check (
-  exists (select 1 from public.tenant_members tm where tm.tenant_id = conversions.tenant_id and tm.user_id = auth.uid() and tm.role in ('owner', 'admin', 'sales'))
-  and (
-    lead_id is null
-    or exists (
-      select 1 from public.leads l
-      where l.id = lead_id
-        and l.tenant_id = conversions.tenant_id
-        and l.store_id = conversions.store_id
-    )
-  )
-);
-
-grant select, insert, update on public.conversions to authenticated;
-
-
--- Atomically update a CRM lead and its won-conversion record.
--- This avoids a lead being marked as won while its revenue write fails.
-create or replace function public.update_lead_status_and_conversion(
-  p_lead_id uuid,
-  p_status text,
-  p_estimated_value numeric,
-  p_currency text
-) returns void
-language plpgsql
-set search_path = public
 as $$
 declare
   v_lead public.leads%rowtype;
@@ -690,7 +437,6 @@ $$;
 
 revoke all on function public.update_lead_status_and_conversion(uuid, text, numeric, text) from public;
 grant execute on function public.update_lead_status_and_conversion(uuid, text, numeric, text) to authenticated;
-
 
 -- Permanently erase personal lead fields while retaining non-identifying financial totals.
 create or replace function public.erase_lead_personal_data(p_lead_id uuid)
