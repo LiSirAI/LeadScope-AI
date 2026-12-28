@@ -14,8 +14,11 @@
   const sessionStorageKey = "leadscope_session";
 
   const createId = () => {
-    if (crypto?.randomUUID) return crypto.randomUUID();
-    return "ls-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+      const r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 3 | 8)).toString(16);
+    });
   };
 
   const readOrCreate = (storage, key, make) => {
@@ -88,12 +91,16 @@
   window.addEventListener("leadscope:consent", (event) => {
     if (event.detail?.granted === true && !started) {
       started = true;
+      const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
+      const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
+      window.LeadScopeAI = { getContext: () => started ? { visitorId: anonymousId, sessionId } : null };
       lastPath = location.pathname + location.search;
       send("page_view", location.pathname);
     }
 
     if (event.detail?.granted === false) {
       started = false;
+      window.LeadScopeAI = undefined;
       try {
         window.localStorage.removeItem(visitorStorageKey);
         window.sessionStorage.removeItem(sessionStorageKey);
