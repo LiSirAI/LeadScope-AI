@@ -183,7 +183,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <strong>1 · INSTALL CODE</strong>
                     <pre>{`<script src="https://leadscopeai.netlify.app/leadscope.js" data-site-key="${store.public_key}"></script>`}</pre>
                     <p className="fineprint">
-                      After your cookie/analytics banner records a visitor's choice, dispatch
+                      After your cookie/analytics banner records a visitor&apos;s choice, dispatch
                       <code> leadscope:consent </code> with <code>{'{ granted: true }'}</code>
                       when accepted, or <code>{'{ granted: false }'}</code> when declined.
                       The script does not read or write visitor storage before consent.
