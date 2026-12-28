@@ -74,7 +74,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   }
 
   if (!tenants.length) {
-    return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header><section className="content"><p className="eyebrow">PHASE 4 · ANALYTICS</p><h1>Analytics overview</h1><p className="notice error">{membershipError?.message ?? "No workspace is connected to this account yet."}</p><Link className="action-link" href="/">Return to dashboard ↗</Link></section></main>;
+    return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/privacy">Privacy</Link><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header><section className="content"><p className="eyebrow">PHASE 4 · ANALYTICS</p><h1>Analytics overview</h1><p className="notice error">{membershipError?.message ?? "No workspace is connected to this account yet."}</p><Link className="action-link" href="/">Return to dashboard ↗</Link></section></main>;
   }
 
   const selectedTenant = tenants.find((tenant) => tenant.id === params.workspace) ?? tenants[0];
