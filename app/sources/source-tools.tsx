@@ -55,7 +55,7 @@ export default function SourceSetupTools({ publicKey }: Props) {
 
       <section className="consent-setup" id="connect-consent">
         <strong>3 · CONNECT VISITOR CONSENT</strong>
-        <p className="fineprint">Connect these calls to the real Accept and Reject buttons in your website's cookie/consent banner. Do not trigger acceptance automatically. Tracking remains inactive until the visitor accepts.</p>
+        <p className="fineprint">Connect these calls to the real Accept and Reject buttons in your website&apos;s cookie/consent banner. Do not trigger acceptance automatically. Tracking remains inactive until the visitor accepts.</p>
         <div className="consent-code-card">
           <div className="source-tool-heading"><strong>When visitor clicks ACCEPT</strong><button type="button" className="copy-button" onClick={() => copy(consentCode(true), "accept")}>{copied === "accept" ? "Copied ✓" : "Copy accept code"}</button></div>
           <pre>{consentCode(true)}</pre>
