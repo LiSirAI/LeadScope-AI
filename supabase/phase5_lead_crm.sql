@@ -71,6 +71,19 @@ with check (
 grant select, insert, update on public.leads to authenticated;
 grant select, insert on public.lead_notes to authenticated;
 
+drop policy if exists "workspace admins erase lead notes" on public.lead_notes;
+create policy "workspace admins erase lead notes" on public.lead_notes
+for delete to authenticated
+using (
+  exists (
+    select 1 from public.tenant_members tm
+    where tm.tenant_id = lead_notes.tenant_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner', 'admin')
+  )
+);
+grant delete on public.lead_notes to authenticated;
+
 -- Private rate-limit table: only the SECURITY DEFINER RPC can access it.
 create table if not exists public.lead_capture_limits (
   id text primary key,
@@ -660,3 +673,60 @@ $$;
 
 revoke all on function public.update_lead_status_and_conversion(uuid, text, numeric, text) from public;
 grant execute on function public.update_lead_status_and_conversion(uuid, text, numeric, text) to authenticated;
+
+
+-- Permanently erase personal lead fields while retaining non-identifying financial totals.
+create or replace function public.erase_lead_personal_data(p_lead_id uuid)
+returns void
+language plpgsql
+set search_path = pg_catalog
+as $$
+declare
+  v_lead public.leads%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  select * into v_lead
+  from public.leads
+  where id = p_lead_id
+  for update;
+
+  if not found then
+    raise exception 'Lead not found';
+  end if;
+
+  if not exists (
+    select 1 from public.tenant_members tm
+    where tm.tenant_id = v_lead.tenant_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner', 'admin')
+  ) then
+    raise exception 'Only workspace owners or admins may erase personal data'
+      using errcode = '42501';
+  end if;
+
+  delete from public.lead_notes where lead_id = p_lead_id;
+  update public.conversions set lead_id = null where lead_id = p_lead_id;
+
+  update public.leads
+  set full_name = null,
+      email = null,
+      phone = null,
+      message = null,
+      source = null,
+      contact_data = '{}'::jsonb,
+      visitor_id = null,
+      session_id = null,
+      estimated_value = null,
+      currency = null,
+      consent_at = null,
+      status = 'deleted',
+      updated_at = now()
+  where id = p_lead_id;
+end;
+$$;
+
+revoke all on function public.erase_lead_personal_data(uuid) from public;
+grant execute on function public.erase_lead_personal_data(uuid) to authenticated;
