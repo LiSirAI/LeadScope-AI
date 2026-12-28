@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions";
 
 type Tenant = { id: string; name: string; created_at: string };
-type SessionRow = { id: string; started_at: string; source: string | null; medium: string | null; campaign: string | null; landing_page: string | null };
+type SessionRow = { id: string; started_at: string; active_duration_seconds: number; source: string | null; medium: string | null; campaign: string | null; landing_page: string | null };
 type EventRow = { id: string; event_type: string; page_path: string | null; occurred_at: string };
 type LeadRow = { id: string; status: string; created_at: string };
 type StoreRow = { id: string; name: string; domain: string | null };
@@ -90,7 +90,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("leads").select("id,status,created_at").eq("tenant_id", tenantId),
     supabase.from("conversions").select("id,value,currency", { count: "exact" }).eq("tenant_id", tenantId),
-    supabase.from("sessions").select("id,started_at,source,medium,campaign,landing_page").eq("tenant_id", tenantId).gte("started_at", sinceIso).order("started_at", { ascending: true }).limit(2000),
+    supabase.from("sessions").select("id,started_at,active_duration_seconds,source,medium,campaign,landing_page").eq("tenant_id", tenantId).gte("started_at", sinceIso).order("started_at", { ascending: true }).limit(2000),
     supabase.from("events").select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId).gte("occurred_at", sinceIso).order("occurred_at", { ascending: false }).limit(2000),
     supabase.from("stores").select("id,name,domain").eq("tenant_id", tenantId).eq("platform", "website")
   ]);
@@ -102,6 +102,14 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const stores = (storeResult.data ?? []) as StoreRow[];
   const sessionTotal = sessionCountResult.count ?? 0;
   const conversionTotal = conversionResult.count ?? 0;
+  const averageActiveSeconds = sessions.length
+    ? Math.round(sessions.reduce((total, session) => total + (session.active_duration_seconds ?? 0), 0) / sessions.length)
+    : 0;
+  const averageActiveTime = sessions.length
+    ? averageActiveSeconds >= 60
+      ? `${Math.floor(averageActiveSeconds / 60)}m ${averageActiveSeconds % 60}s`
+      : `${averageActiveSeconds}s`
+    : "—";
   const revenueByCurrency = new Map<string, number>();
   for (const conversion of conversionResult.data ?? []) {
     if (conversion.value !== null) {
@@ -155,6 +163,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
         <div className="metrics-grid">
           <Metric label="Visitors" value={visitorResult.count ?? 0} note="All-time consented anonymous visitors" />
           <Metric label="Sessions" value={sessionTotal} note="All-time recorded visits" />
+          <Metric label="Avg. active time" value={averageActiveTime} note="Per session · last 14 days" />
           <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
           <Metric label="Leads" value={leads.length} note="Saved business enquiries" />
           <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
