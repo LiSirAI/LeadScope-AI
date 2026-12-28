@@ -90,6 +90,31 @@ export async function createWebsiteStore(formData: FormData) {
   redirect("/sources?created=1");
 }
 
+
+export async function setWebsiteTracking(formData: FormData) {
+  const storeId = value(formData, "store_id");
+  const enabled = value(formData, "enabled") === "true";
+
+  if (!/^[0-9a-f-]{36}$/i.test(storeId)) {
+    redirect("/sources?error=Invalid%20website%20source");
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("set_website_tracking", {
+    p_store_id: storeId,
+    p_enabled: enabled
+  });
+
+  if (error) {
+    redirect(`/sources?error=${encodeURIComponent(error.message)}`);
+  }
+
+  redirect(`/sources?updated=${enabled ? "enabled" : "disabled"}`);
+}
+
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   const supabase = await createClient();
