@@ -1,0 +1,179 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { createWebsiteStore, signOut } from "@/app/actions";
+
+type Membership = { tenant_id: string; role: string };
+type Tenant = { id: string; name: string };
+type WebsiteStore = {
+  id: string;
+  tenant_id: string;
+  platform: string;
+  name: string;
+  domain: string | null;
+  public_key: string;
+  tracking_enabled: boolean;
+  consent_required: boolean;
+  created_at: string;
+};
+
+type SourcesProps = {
+  searchParams: Promise<{ error?: string; created?: string }>;
+};
+
+export default async function WebsiteSources({ searchParams }: SourcesProps) {
+  const params = await searchParams;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  const { data: membershipData } = await supabase
+    .from("tenant_members")
+    .select("tenant_id,role")
+    .eq("user_id", user.id);
+
+  const memberships = (membershipData ?? []) as Membership[];
+  const tenantIds = memberships.map((item) => item.tenant_id);
+
+  let tenants: Tenant[] = [];
+  let stores: WebsiteStore[] = [];
+
+  if (tenantIds.length > 0) {
+    const { data: tenantData } = await supabase
+      .from("tenants")
+      .select("id,name")
+      .in("id", tenantIds)
+      .order("name");
+
+    tenants = (tenantData ?? []) as Tenant[];
+
+    const { data: storeData } = await supabase
+      .from("stores")
+      .select("id,tenant_id,platform,name,domain,public_key,tracking_enabled,consent_required,created_at")
+      .in("tenant_id", tenantIds)
+      .eq("platform", "website")
+      .order("created_at", { ascending: false });
+
+    stores = (storeData ?? []) as WebsiteStore[];
+  }
+
+  return (
+    <main className="dashboard">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">⌘</span>
+          <strong>LeadScope <i>AI</i></strong>
+        </div>
+        <div className="user-area">
+          <a href="/">Dashboard</a>
+          <span>{user.email}</span>
+          <form action={signOut}>
+            <button className="ghost-button">Sign out</button>
+          </form>
+        </div>
+      </header>
+
+      <section className="content">
+        <p className="eyebrow">PHASE 3 · DATA SOURCES</p>
+        <h1>Website sources</h1>
+        <p className="muted">
+          Register the websites whose marketing traffic you want to understand.
+          Registration does not start visitor tracking.
+        </p>
+
+        {params.error && <p className="notice error">{params.error}</p>}
+        {params.created && (
+          <p className="notice success">Website source created successfully.</p>
+        )}
+
+        {tenants.length === 0 ? (
+          <section className="setup-card">
+            <h2>No workspace found</h2>
+            <p className="muted">Create or join a workspace before adding a website.</p>
+            <a className="action-link" href="/">Return to dashboard ↗</a>
+          </section>
+        ) : (
+          <section className="setup-card">
+            <h2>Add a website</h2>
+            <p className="muted">
+              Enter the website name and domain, for example example.com.
+            </p>
+            <form action={createWebsiteStore} className="form">
+              <label>
+                Workspace
+                <select name="tenant_id" required defaultValue={tenants[0]?.id}>
+                  {tenants.map((tenant) => (
+                    <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Website name
+                <input name="name" required minLength={2} maxLength={100}
+                  placeholder="e.g. Main company website" />
+              </label>
+              <label>
+                Website domain
+                <input name="domain" required maxLength={255}
+                  placeholder="example.com" />
+              </label>
+              <button className="primary">Add website ↗</button>
+            </form>
+          </section>
+        )}
+
+        <section className="source-section">
+          <div className="section-heading">
+            <h2>Registered websites</h2>
+            <span className="count-pill">{stores.length}</span>
+          </div>
+
+          {stores.length === 0 ? (
+            <div className="empty-state">
+              <h3>No websites registered yet</h3>
+              <p className="muted">Add your first website using the form above.</p>
+            </div>
+          ) : (
+            <div className="source-grid">
+              {stores.map((store) => (
+                <article className="source-card" key={store.id}>
+                  <div className="source-card-top">
+                    <div>
+                      <p className="eyebrow">WEBSITE SOURCE</p>
+                      <h3>{store.name}</h3>
+                      <p className="muted">{store.domain ?? "No domain"}</p>
+                    </div>
+                    <span className={store.tracking_enabled ? "status-pill active" : "status-pill"}>
+                      {store.tracking_enabled ? "Tracking active" : "Tracking off"}
+                    </span>
+                  </div>
+                  <div className="source-details">
+                    <span>Consent required</span>
+                    <strong>{store.consent_required ? "Yes" : "No"}</strong>
+                  </div>
+                  <div className="source-details">
+                    <span>Public source ID</span>
+                    <code>{store.public_key}</code>
+                  </div>
+                  <p className="fineprint">
+                    Source ID identifies this website; it is not a secret API key.
+                    Tracking stays off until the collection endpoint and privacy checks are deployed.
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <div className="privacy-note">
+          <strong>Privacy and safety</strong>
+          <p className="muted">
+            Do not install a tracking script yet. Before collecting visitor events,
+            LeadScope AI must validate the website origin, enforce consent choices,
+            limit abusive requests, and provide data retention and deletion controls.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
