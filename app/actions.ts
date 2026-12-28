@@ -129,8 +129,9 @@ export async function createLead(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: member } = await supabase.from("tenant_members").select("tenant_id").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  const { data: member } = await supabase.from("tenant_members").select("tenant_id,role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
   if (!member) redirect("/leads?error=Workspace%20access%20denied");
+  if (!["owner", "admin", "sales"].includes(member.role)) redirect("/leads?error=Your%20workspace%20role%20is%20read-only%20for%20CRM%20changes");
   const { data: store } = await supabase.from("stores").select("id").eq("id", storeId).eq("tenant_id", tenantId).maybeSingle();
   if (!store) redirect("/leads?error=Invalid%20website%20source");
   const { error } = await supabase.from("leads").insert({
@@ -160,6 +161,8 @@ export async function updateLeadStatus(formData: FormData) {
   }
   const { data: lead } = await supabase.from("leads").select("id,tenant_id,store_id").eq("id", leadId).maybeSingle();
   if (!lead) redirect("/leads?error=Lead%20not%20found");
+  const { data: membership } = await supabase.from("tenant_members").select("role").eq("tenant_id", lead.tenant_id).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin", "sales"].includes(membership.role)) redirect("/leads?error=Your%20workspace%20role%20cannot%20change%20CRM%20records");
   const { error } = await supabase.from("leads").update({
     status, updated_at: new Date().toISOString(),
     ...(amount !== null ? { estimated_value: amount, currency } : {})
@@ -192,6 +195,8 @@ export async function addLeadNote(formData: FormData) {
   if (!user) redirect("/login");
   const { data: lead } = await supabase.from("leads").select("id,tenant_id").eq("id", leadId).maybeSingle();
   if (!lead) redirect("/leads?error=Lead%20not%20found");
+  const { data: membership } = await supabase.from("tenant_members").select("role").eq("tenant_id", lead.tenant_id).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin", "sales"].includes(membership.role)) redirect("/leads?error=Your%20workspace%20role%20cannot%20add%20CRM%20notes");
   const { error } = await supabase.from("lead_notes").insert({ tenant_id: lead.tenant_id, lead_id: lead.id, author_user_id: user.id, body });
   if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
   redirect("/leads?note_added=1");
