@@ -67,7 +67,110 @@ begin
   end if;
 
   v_host := lower(regexp_replace(split_part(split_part(p_origin, '://', 2), '/', 1), ':[0-9]+$', ''));
-  v_domain := lower(trim(v_store.domain));
+  v_domain := lower(split_part(regexp_replace(trim(v_store.domain), '^https?://', '', 'i'), '/', 1));
+  v_domain := regexp_replace(v_domain, ':[0-9]+
+
+  if v_host = '' or v_domain = '' or v_host <> v_domain then
+    raise exception 'Website origin does not match the registered domain' using errcode = '42501';
+  end if;
+
+  -- Consent is mandatory for this initial release.
+  if v_store.consent_required is true and p_consent_granted is not true then
+    raise exception 'Visitor consent is required' using errcode = '42501';
+  end if;
+
+  v_fingerprint := encode(digest(p_client_ip, 'sha256'), 'hex');
+
+  insert into public.tracking_rate_limits(bucket_start, store_id, client_fingerprint, request_count)
+  values (v_bucket, v_store.id, v_fingerprint, 1)
+  on conflict (bucket_start, store_id, client_fingerprint)
+  do update set request_count = public.tracking_rate_limits.request_count + 1
+  returning request_count into v_count;
+
+  if v_count > 60 then
+    raise exception 'Tracking rate limit exceeded' using errcode = '54000';
+  end if;
+
+  insert into public.visitors(
+    tenant_id, store_id, anonymous_id, consent_status, last_seen_at
+  )
+  values (
+    v_store.tenant_id, v_store.id, p_anonymous_id, 'granted', now()
+  )
+  on conflict (store_id, anonymous_id)
+  do update set consent_status = 'granted', last_seen_at = now()
+  returning id into v_visitor_id;
+
+  insert into public.sessions(
+    id, tenant_id, store_id, visitor_id, source, medium, campaign, landing_page
+  )
+  values (
+    p_session_id, v_store.tenant_id, v_store.id, v_visitor_id,
+    left(nullif(p_source, ''), 120),
+    left(nullif(p_medium, ''), 120),
+    left(nullif(p_campaign, ''), 160),
+    p_page_path
+  )
+  on conflict (id) do nothing;
+
+  if not exists (
+    select 1 from public.sessions
+    where id = p_session_id and store_id = v_store.id and visitor_id = v_visitor_id
+  ) then
+    raise exception 'Invalid tracking session' using errcode = '22023';
+  end if;
+
+  insert into public.events(
+    tenant_id, store_id, session_id, event_type, page_path, properties
+  )
+  values (
+    v_store.tenant_id, v_store.id, p_session_id, p_event_type, p_page_path, '{}'::jsonb
+  );
+
+  delete from public.tracking_rate_limits
+  where bucket_start < now() - interval '2 days';
+
+  return jsonb_build_object('accepted', true);
+end;
+$$;
+
+revoke all on function public.ingest_website_event(uuid,text,uuid,text,text,text,text,text,text,text,boolean) from public;
+grant execute on function public.ingest_website_event(uuid,text,uuid,text,text,text,text,text,text,text,boolean) to anon, authenticated;
+
+-- Only workspace owners/admins can switch tracking on or off.
+create or replace function public.set_website_tracking(
+  p_store_id uuid,
+  p_enabled boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1
+    from public.stores s
+    join public.tenant_members tm on tm.tenant_id = s.tenant_id
+    where s.id = p_store_id
+      and tm.user_id = auth.uid()
+      and tm.role in ('owner','admin')
+      and s.platform = 'website'
+  ) then
+    raise exception 'Only workspace owners or admins can change tracking settings'
+      using errcode = '42501';
+  end if;
+
+  update public.stores
+  set tracking_enabled = p_enabled,
+      consent_required = true
+  where id = p_store_id;
+end;
+$$;
+
+revoke all on function public.set_website_tracking(uuid,boolean) from public;
+grant execute on function public.set_website_tracking(uuid,boolean) to authenticated;
+, '');
 
   if v_host = '' or v_domain = '' or v_host <> v_domain then
     raise exception 'Website origin does not match the registered domain' using errcode = '42501';
