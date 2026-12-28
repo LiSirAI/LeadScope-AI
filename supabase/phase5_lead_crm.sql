@@ -1,3 +1,19 @@
+-- Harden the existing tenant membership helper used by RLS policies.
+create or replace function public.is_tenant_member(check_tenant uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog
+as $$
+  select exists (
+    select 1
+    from public.tenant_members tm
+    where tm.tenant_id = check_tenant
+      and tm.user_id = auth.uid()
+  );
+$$;
+
 -- LeadScope AI Phase 5: lead capture, CRM notes and conversion recording.
 -- Apply this complete migration once in Supabase SQL Editor.
 -- It is safe to re-run: columns, tables, indexes and policies are guarded.
@@ -190,7 +206,7 @@ begin
   v_origin_host := regexp_replace(v_origin_host, '^www[.]', '');
   v_store.domain := regexp_replace(v_store.domain, '^www[.]', '');
 
-  if v_store.domain = '' or v_origin_host = '' or v_store.domain <> v_origin_host then
+  if coalesce(v_store.domain, '') = '' or coalesce(v_origin_host, '') = '' or v_store.domain is distinct from v_origin_host then
     raise exception 'Website Origin does not match the registered domain';
   end if;
 
@@ -370,7 +386,7 @@ begin
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
-  if p_status not in ('new', 'contacted', 'qualified', 'won', 'lost', 'deleted') then
+  if p_status is null or p_status not in ('new', 'contacted', 'qualified', 'won', 'lost', 'deleted') then
     raise exception 'Invalid lead status';
   end if;
 
