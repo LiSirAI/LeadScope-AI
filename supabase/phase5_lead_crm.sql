@@ -148,3 +148,20 @@ $$;
 
 revoke all on function public.capture_public_lead(uuid,text,text,text,text,text,uuid,text,boolean) from public;
 grant execute on function public.capture_public_lead(uuid,text,text,text,text,text,uuid,text,boolean) to anon, authenticated;
+
+
+-- Conversion records are writable only by members of the owning workspace.
+drop policy if exists "members add conversions" on public.conversions;
+create policy "members add conversions" on public.conversions
+for insert to authenticated with check (
+  public.is_tenant_member(tenant_id)
+  and (lead_id is null or exists (
+    select 1 from public.leads l
+    where l.id = lead_id and l.tenant_id = conversions.tenant_id and l.store_id = conversions.store_id
+  ))
+);
+drop policy if exists "members update conversions" on public.conversions;
+create policy "members update conversions" on public.conversions
+for update to authenticated using (public.is_tenant_member(tenant_id))
+with check (public.is_tenant_member(tenant_id));
+grant select, insert, update on public.conversions to authenticated;
