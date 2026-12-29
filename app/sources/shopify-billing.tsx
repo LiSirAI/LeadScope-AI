@@ -36,7 +36,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
     }
   }, [workspaceId, shopDomain]);
 
-  useEffect(() => { if (partnerConfigured) void refreshStatus(); else setError("Shopify Partner API credentials are not configured; subscription status cannot be verified yet."); }, [refreshStatus, partnerConfigured]);
+  useEffect(() => { if (partnerConfigured) void refreshStatus(); }, [refreshStatus, partnerConfigured]);
 
   async function openPricing() {
     setBusy(true); setError(""); setSuccess("");
@@ -75,6 +75,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
 
   return <div className="shopify-billing-control">
     {!pricingConfigured && <p className="notice">Shopify App Pricing is not configured. Set the public app handle before enabling plan selection.</p>}
+    {!partnerConfigured && <p className="notice">Partner API credentials are not configured; subscription status and cancellation cannot be verified yet.</p>}
     <p className="fineprint">Shopify App Pricing: <strong>{plan}</strong> · {billingStatus}{cancelAtEnd ? " · cancellation scheduled" : ""}</p>
     {periodEnd && <p className="fineprint">Current paid period ends {new Date(periodEnd).toLocaleDateString()}.</p>}
     <div className="team-actions">
