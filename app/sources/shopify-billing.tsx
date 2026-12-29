@@ -22,6 +22,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
     }
   }
   async function cancel() {
+    if (!window.confirm("Cancel the Shopify app subscription for this store? This stops future renewals and may affect plan limits.")) return;
     setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/shopify/billing/cancel", {
@@ -36,7 +37,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
     } finally { setBusy(false); }
   }
   const priceLabel = (plan: string) => { const amount = Number(prices[plan]); return Number.isFinite(amount) && amount > 0 ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount) + " / month" : "Price not configured"; };
-  const canChoose = (plan: string) => Number.isFinite(Number(prices[plan])) && Number(prices[plan]) > 0 && status !== "pending";
+  const canChoose = (plan: string) => Number.isFinite(Number(prices[plan])) && Number(prices[plan]) > 0 && status !== "pending" && !(status === "active" && currentPlan === plan);
   return <div className="shopify-billing-control">
     <p className="fineprint">Shopify App plan: {currentPlan} · {status}</p>
     <div className="team-actions">
