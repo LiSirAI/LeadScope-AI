@@ -1,0 +1,58 @@
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { inviteWorkspaceMember, removeWorkspaceMember, signOut, updateWorkspaceMemberRole } from "@/app/actions";
+
+type Member = { tenant_id: string; user_id: string; role: string; created_at: string };
+type Tenant = { id: string; name: string };
+type Invitation = { id: string; email: string; role: string; expires_at: string; status: string };
+
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ workspace?: string; error?: string; invite?: string; invite_status?: string; accepted?: string; updated?: string; removed?: string }> }) {
+  const params = await searchParams;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: membershipRows } = await supabase.from("tenant_members").select("tenant_id,role").eq("user_id", user.id);
+  const memberships = membershipRows ?? [];
+  const tenantIds = memberships.map((row) => row.tenant_id);
+  if (!tenantIds.length) return <main className="dashboard"><section className="content"><h1>Team management</h1><p className="muted">Create a workspace before inviting team members.</p><Link href="/">Back to dashboard</Link></section></main>;
+  const { data: tenantRows } = await supabase.from("tenants").select("id,name").in("id", tenantIds).order("created_at");
+  const tenants = (tenantRows ?? []) as Tenant[];
+  const tenantId = tenantIds.includes(params.workspace || "") ? params.workspace! : tenantIds[0];
+  const myRole = memberships.find((row) => row.tenant_id === tenantId)?.role || "member";
+  const canManage = ["owner","admin"].includes(myRole);
+  const [{ data: memberRows }, { data: invitationRows }] = await Promise.all([
+    supabase.from("tenant_members").select("tenant_id,user_id,role,created_at").eq("tenant_id", tenantId).order("created_at"),
+    supabase.from("workspace_invitations").select("id,email,role,expires_at,status").eq("tenant_id", tenantId).eq("status", "pending").order("created_at", { ascending: false })
+  ]);
+  const members = (memberRows ?? []) as Member[];
+  const invitations = (invitationRows ?? []) as Invitation[];
+  const admin = canManage ? createAdminClient() : null;
+  let emailById: Record<string,string> = {};
+  if (admin) {
+    const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    emailById = Object.fromEntries((data?.users ?? []).filter((entry) => members.some((m) => m.user_id === entry.id)).map((entry) => [entry.id, entry.email || ""]));
+  }
+  return <main className="dashboard">
+    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/analytics">Analytics</Link><Link href="/billing">Billing</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
+    <section className="content">
+      <p className="eyebrow">WORKSPACE ACCESS</p><h1>Team management</h1>
+      <p className="muted">Invite colleagues and assign the least-privilege role they need. Workspace owners cannot be removed or demoted from this screen.</p>
+      <label className="workspace-picker">Workspace<select defaultValue={tenantId} onChange={(event) => { window.location.href = `/team?workspace=${event.target.value}`; }}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
+      {params.error && <p className="notice error">{params.error}</p>}
+      {params.accepted && <p className="notice success">Invitation accepted. You now have workspace access.</p>}
+      {params.updated && <p className="notice success">Member role updated.</p>}
+      {params.removed && <p className="notice success">Member removed.</p>}
+      {params.invite && <div className="notice success"><strong>Invitation link created.</strong><p>Share this secure, one-time link with the invited person. It expires in seven days.</p><a href={params.invite}>{params.invite}</a><p className="fineprint">{params.invite_status === "email_sent" ? "Supabase also sent an account invitation email." : "If this email already has an account, share the link directly with that person."}</p></div>}
+      <section className="setup-card"><div className="section-heading"><h2>Members</h2><span className="count-pill">{members.length} members</span></div>
+        <div className="lead-list">{members.map((member) => <article className="lead-card" key={member.user_id}><div className="section-heading"><div><strong>{emailById[member.user_id] || member.user_id.slice(0,8)+"…"}</strong><p className="fineprint">{member.user_id}</p></div><span className="status-pill">{member.role}</span></div>
+          {canManage && member.role !== "owner" && <div className="team-actions"><form action={updateWorkspaceMemberRole}><input type="hidden" name="tenant_id" value={tenantId}/><input type="hidden" name="user_id" value={member.user_id}/><select name="role" defaultValue={member.role}><option value="admin">Admin</option><option value="analyst">Analyst</option><option value="sales">Sales</option></select><button className="ghost-button">Save role</button></form><form action={removeWorkspaceMember}><input type="hidden" name="tenant_id" value={tenantId}/><input type="hidden" name="user_id" value={member.user_id}/><button className="ghost-button" type="submit">Remove</button></form></div>}
+        </article>)}</div>
+      </section>
+      {canManage && <section className="setup-card"><h2>Invite a team member</h2><form action={inviteWorkspaceMember} className="form"><input type="hidden" name="tenant_id" value={tenantId}/><label>Email address<input name="email" type="email" required maxLength={254} placeholder="colleague@company.com"/></label><label>Workspace role<select name="role" defaultValue="analyst"><option value="admin">Admin — manage team and settings</option><option value="analyst">Analyst — view analytics</option><option value="sales">Sales — manage leads and notes</option></select></label><button className="primary">Create invitation ↗</button></form>
+        {!!invitations.length && <div className="source-section"><h3>Pending invitations</h3>{invitations.map((invite) => <p className="fineprint" key={invite.id}>{invite.email} · {invite.role} · expires {new Date(invite.expires_at).toLocaleDateString()}</p>)}</div>}
+      </section>}
+    </section>
+  </main>;
+}
