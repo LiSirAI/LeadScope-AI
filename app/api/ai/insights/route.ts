@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readLimitedBody } from "@/lib/read-limited-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,9 +17,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
+  const bodyRead = await readLimitedBody(request, 8_000);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      { error: bodyRead.reason === "too_large" ? "Request body is too large." : "Request body could not be read." },
+      { status: bodyRead.reason === "too_large" ? 413 : 400 }
+    );
+  }
+
   let body: { workspaceId?: unknown; language?: unknown };
   try {
-    body = await request.json();
+    body = JSON.parse(bodyRead.body) as { workspaceId?: unknown; language?: unknown };
+    if (!body || Array.isArray(body) || typeof body !== "object") throw new Error("Invalid body");
   } catch {
     return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
   }
