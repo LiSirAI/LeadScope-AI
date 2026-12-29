@@ -17,7 +17,7 @@ test("rejects a declared content length above the configured limit", async () =>
   const request = {
     headers: new Headers({ "content-length": "2048" }),
     body: null
-  } as unknown as Request;
+  };
   assert.deepEqual(await readLimitedBody(request, 1024), { ok: false, reason: "too_large" });
 });
 
@@ -35,7 +35,7 @@ test("enforces the byte limit while streaming chunked bodies", async () => {
   const request = {
     headers: new Headers(),
     body: stream
-  } as unknown as Request;
+  };
   assert.deepEqual(await readLimitedBody(request, 6), { ok: false, reason: "too_large" });
   assert.equal(cancelled, true);
 });
@@ -44,7 +44,7 @@ test("returns an empty body when the request has no stream", async () => {
   const request = {
     headers: new Headers(),
     body: null
-  } as unknown as Request;
+  };
   assert.deepEqual(await readLimitedBody(request, 10), { ok: true, body: "" });
 });
 
@@ -57,6 +57,6 @@ test("returns unreadable when the request stream errors", async () => {
   const request = {
     headers: new Headers(),
     body: stream
-  } as unknown as Request;
+  };
   assert.deepEqual(await readLimitedBody(request, 10), { ok: false, reason: "unreadable" });
 });
