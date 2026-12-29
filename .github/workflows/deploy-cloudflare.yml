@@ -65,3 +65,23 @@ jobs:
           echo "::error::Cloudflare deployment did not pass the health check at $url"
           cat health.json || true
           exit 1
+
+      - name: Verify unauthenticated API requests are rejected
+        shell: bash
+        run: |
+          base="${NEXT_PUBLIC_SITE_URL%/}"
+          check_unauthorized() {
+            method="$1"
+            path="$2"
+            status="$(curl -sS -o /tmp/leadscope-api-smoke.json -w '%{http_code}' -X "$method" -H 'Content-Type: application/json' --data '{}' "$base$path" || true)"
+            if [ "$status" != "401" ]; then
+              echo "::error::Expected HTTP 401 for $method $path, received $status"
+              cat /tmp/leadscope-api-smoke.json || true
+              exit 1
+            fi
+            echo "Protected route correctly rejected unauthenticated request: $method $path"
+          }
+          check_unauthorized POST /api/ai/insights
+          check_unauthorized POST /api/ai/marketing-content
+          check_unauthorized POST /api/shopify/sync
+          check_unauthorized POST /api/shopify/billing/subscribe
