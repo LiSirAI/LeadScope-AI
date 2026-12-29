@@ -260,12 +260,12 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
 
   return (
     <main className="dashboard">
-      <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
+      <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
       <section className="content">
         <p className="eyebrow">PHASE 4 · ANALYTICS</p>
-        <h1>Analytics overview</h1>
+        <h1>{translate(locale,"analyticsTitle")}</h1>
         <p className="muted">Real recorded activity for the selected workspace. Trend and breakdown charts cover the last 14 days.</p>
-        <form method="get" className="workspace-filter"><label htmlFor="workspace">Workspace</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select><button className="ghost-button" type="submit">View workspace</button></form>
+        <form method="get" className="workspace-filter"><label htmlFor="workspace">{translate(locale,"workspace")}</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select><button className="ghost-button" type="submit">{translate(locale,"viewWorkspace")}</button></form>
         {queryError && <p className="notice error">Some analytics data could not be loaded: {queryError.message}</p>}
         <div className="metrics-grid">
           <Metric label="Visitors" value={visitorResult.count ?? 0} note="All-time consented anonymous visitors" />
@@ -280,7 +280,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label="Paid Shopify order value" value={shopifyPaidSummary} note="Gross totals of orders with PAID status; currencies shown separately" />
         </div>
         <section className="analytics-panel">
-          <div className="section-heading"><h2>Performance signals</h2><span className="count-pill">Rule-based · 14 days + CRM</span></div>
+          <div className="section-heading"><h2>{translate(locale,"performanceSignals")}</h2><span className="count-pill">Rule-based · 14 days + CRM</span></div>
           <p className="muted">Transparent observations from recorded data. These are not AI-generated forecasts, causal conclusions, or financial advice.</p>
           <div className="signal-list">
             {performanceSignals.map((signal) => (
@@ -293,7 +293,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
         </section>
         <AiInsights workspaceId={tenantId} initialLocale={locale} />
         <section className="analytics-panel">
-          <div className="section-heading"><h2>Traffic trend</h2><span className="count-pill">Last 14 days</span></div>
+          <div className="section-heading"><h2>{translate(locale,"trafficTrend")}</h2><span className="count-pill">Last 14 days</span></div>
           <div className="chart-panel"><div className="chart-summary"><strong>{sessions.length.toLocaleString("en-US")}</strong><span>sessions in the displayed period</span></div>{sessions.length ? <TrendChart rows={trendRows} /> : <p className="muted analytics-empty">No sessions recorded in this period yet. Once the tracker receives consented website visits, the trend will appear here.</p>}</div>
         </section>
         <div className="analytics-two-column">
@@ -305,10 +305,10 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Breakdown title="Lead pipeline" rows={leadStatuses} empty="No leads have been saved in this workspace yet." />
         </div>
         <section className="analytics-panel">
-          <div className="section-heading"><h2>Recent activity</h2><span className="count-pill">{recentEvents.length} latest</span></div>
+          <div className="section-heading"><h2>{translate(locale,"recentActivity")}</h2><span className="count-pill">{recentEvents.length} latest</span></div>
           {recentEvents.length === 0 ? <div className="empty-state"><h3>No activity recorded yet</h3><p className="muted">This will populate after a website is registered, the tracking script is installed, visitor consent is connected and tracking is enabled.</p><Link className="action-link" href="/sources">Configure website tracking ↗</Link></div> : <div className="activity-list">{recentEvents.map((event) => <article className="activity-row" key={event.id}><span className="activity-type">{event.event_type.replaceAll("_", " ")}</span><span className="activity-path">{event.page_path ?? "—"}</span><time>{formatDate(event.occurred_at)}</time></article>)}</div>}
         </section>
-        <section className="analytics-panel"><div className="section-heading"><h2>Connected websites</h2><span className="count-pill">{stores.length}</span></div>{stores.length === 0 ? <p className="muted">No websites registered in this workspace.</p> : <div className="activity-list">{stores.map((store) => <article className="activity-row" key={store.id}><strong>{store.name}</strong><span className="activity-path">{store.domain ?? "Domain not set"}</span></article>)}</div>}</section>
+        <section className="analytics-panel"><div className="section-heading"><h2>{translate(locale,"connectedWebsites")}</h2><span className="count-pill">{stores.length}</span></div>{stores.length === 0 ? <p className="muted">No websites registered in this workspace.</p> : <div className="activity-list">{stores.map((store) => <article className="activity-row" key={store.id}><strong>{store.name}</strong><span className="activity-path">{store.domain ?? "Domain not set"}</span></article>)}</div>}</section>
       </section>
     </main>
   );
