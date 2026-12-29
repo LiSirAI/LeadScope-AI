@@ -168,32 +168,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify was authorized, but its encrypted connection could not be saved. Check server encryption and database configuration." }, { status: 500 });
   }
 
-  let webhookStatus = "pending";
-  try {
-    const webhookUrl = `${siteUrl.replace(/\/$/, "")}/api/shopify/webhooks`;
-    const version = process.env.SHOPIFY_API_VERSION || "2026-10";
-    // App-level mandatory compliance webhooks must be configured in Shopify Dev Dashboard/app config, not per-shop GraphQL.
-    const topics = ["APP_UNINSTALLED", "ORDERS_CREATE", "ORDERS_UPDATED"];
-    let allRegistered = true;
-    for (const topic of topics) {
-      const response = await fetch(`https://${shop}/admin/api/${version}/graphql.json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tokenData.access_token },
-        body: JSON.stringify({
-          query: "mutation CreateLeadScopeWebhook($topic: WebhookSubscriptionTopic!, $url: URL!) { webhookSubscriptionCreate(topic: $topic, webhookSubscription: { callbackUrl: $url, format: JSON }) { userErrors { field message } } }",
-          variables: { topic, url: webhookUrl }
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(12000)
-      });
-      if (!response.ok) { allRegistered = false; continue; }
-      const result = await response.json() as { data?: { webhookSubscriptionCreate?: { userErrors?: Array<{ message: string }> } }; errors?: unknown[] };
-      if (result.errors?.length || (result.data?.webhookSubscriptionCreate?.userErrors?.length ?? 0) > 0) allRegistered = false;
-    }
-    webhookStatus = allRegistered ? "registered" : "pending";
-  } catch {
-    webhookStatus = "pending";
-  }
+  // App-specific webhook subscriptions are managed by Shopify from
+  // shopify.app.toml and deployed with `shopify app deploy`. Avoid per-shop
+  // GraphQL registration, which duplicates app-level subscriptions.
+  const webhookStatus = process.env.SHOPIFY_WEBHOOKS_CONFIGURED === "true" ? "registered" : "pending";
 
   clearState();
   return NextResponse.redirect(new URL(`/sources?shopify=connected&webhooks=${webhookStatus}`, siteUrl));
