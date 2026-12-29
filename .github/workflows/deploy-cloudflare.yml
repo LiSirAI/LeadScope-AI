@@ -34,10 +34,13 @@ jobs:
             echo "::error::Missing Cloudflare account ID."
             exit 1
           fi
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          ref: main
+      - name: Download repository source (SHA-256 repository compatible)
+        shell: bash
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \
+            https://api.github.com/repos/LiSirAI/LeadScope-AI/tarball/main \
+            -o /tmp/leadscope-source.tar.gz
+          tar -xzf /tmp/leadscope-source.tar.gz --strip-components=1
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
