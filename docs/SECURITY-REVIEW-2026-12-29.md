@@ -14,7 +14,7 @@ This is a read-only review of the connected LeadScope AI production Supabase pro
 
 ## Remaining warning
 
-- Supabase Auth leaked-password protection is disabled. This is a project Auth configuration setting, not a SQL schema setting. The available connected Supabase tools can inspect project health and database state but do not expose an Auth security-settings update operation. Enable **Leaked password protection** in Supabase Dashboard → Authentication → Security and rerun the security advisor. See the [Supabase password security guide](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
+- Supabase Auth leaked-password protection is disabled. The connected Supabase organization is currently on the Free plan; Supabase documents this feature as available on Pro and above. It therefore cannot be enabled on the current plan. This is an account/plan limitation, not a SQL schema defect. If the project is later upgraded, enable **Leaked password protection** in Supabase Dashboard → Authentication → Security and rerun the security advisor. See the [Supabase password security guide](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).
 
 ## Informational findings
 
