@@ -36,7 +36,7 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile server verification key |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public | Cloudflare Turnstile widget site key |
 
-The lead-capture and tracking endpoints fail closed with HTTP 503 until the server secrets are configured. The service-role key must only be stored in Netlify's server environment; it must never be exposed in browser code, HTML, logs, or a public repository.
+The lead-capture and tracking endpoints use the hosting edge's trusted client-IP header (`CF-Connecting-IP` on Cloudflare, with the Netlify header retained only for rollback) and fail closed with HTTP 503 until the server secrets are configured. The service-role key must only be stored in Netlify's server environment; it must never be exposed in browser code, HTML, logs, or a public repository.
 
 ## Database migrations and retention
 
@@ -55,6 +55,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 9. `supabase/phase10_ai_insight_throttle.sql`
 10. `supabase/phase11_shopify_app_billing.sql`
 11. `supabase/phase12_shopify_app_pricing.sql`
+12. `supabase/phase13_atomic_public_ingestion_quotas.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
