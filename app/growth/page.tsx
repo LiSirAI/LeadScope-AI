@@ -49,12 +49,16 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   // Shopify OAuth connections live in shopify_installations, not in the
   // website tracking sources table. Check the authoritative installation
   // table so the growth recommendations do not falsely claim Shopify is absent.
-  let hasShopify = false;
+  // null means the server could not reliably determine the connection state.
+  // Do not tell users to connect Shopify when the privileged lookup is unavailable.
+  let hasShopify: boolean | null = null;
+  let shopifyLookupError: { message: string } | null = null;
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const admin = createAdminClient();
-    const { data: installations } = await admin.from("shopify_installations")
+    const { data: installations, error } = await admin.from("shopify_installations")
       .select("shop_domain").eq("tenant_id", tenantId).eq("status", "active").limit(1);
-    hasShopify = Boolean(installations?.length);
+    if (error) shopifyLookupError = { message: "Shopify connection status could not be checked." };
+    else hasShopify = Boolean(installations?.length);
   }
   const sourceRows = (sessionRows.data ?? []) as SessionRow[];
   const orderData = (orderRows.data ?? []) as OrderRow[];
@@ -94,7 +98,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
     : "—";
 
   const recommendations: Recommendation[] = [];
-  if (!hasShopify) recommendations.push({
+  if (hasShopify === false) recommendations.push({
     priority: "high",
     title: locale === "zh" ? "连接 Shopify，打通商品与订单数据" : locale === "de" ? "Shopify verbinden und Produkt- und Bestelldaten verknüpfen" : "Connect Shopify to unlock store growth data",
     evidence: locale === "zh" ? "当前工作空间尚未检测到已连接的 Shopify 商店。" : locale === "de" ? "In diesem Arbeitsbereich wurde kein verbundener Shopify-Shop gefunden." : "No connected Shopify store was found in this workspace.",
@@ -137,7 +141,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
     href: "/leads", linkLabel: translate(locale, "leads")
   });
 
-  const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error;
+  const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error ?? shopifyLookupError;
   return (
     <main className="dashboard">
       <header className="topbar">
