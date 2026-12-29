@@ -53,11 +53,21 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const { error: deliveryError } = await admin.from("shopify_webhook_events").insert({
-    shop_domain: shop, delivery_id: deliveryId, topic, processing_status: "received"
-  });
-  if (deliveryError?.code === "23505") return NextResponse.json({ received: true, duplicate: true });
-  if (deliveryError) return NextResponse.json({ error: "Webhook receipt could not be recorded." }, { status: 500 });
+  const { data: priorDelivery, error: priorError } = await admin.from("shopify_webhook_events")
+    .select("processing_status").eq("shop_domain", shop).eq("delivery_id", deliveryId).maybeSingle();
+  if (priorError) return NextResponse.json({ error: "Webhook receipt could not be checked." }, { status: 500 });
+  if (priorDelivery && ["processed", "ignored"].includes(priorDelivery.processing_status)) {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
+  if (priorDelivery) {
+    await admin.from("shopify_webhook_events").update({ processing_status: "received" })
+      .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+  } else {
+    const { error: deliveryError } = await admin.from("shopify_webhook_events").insert({
+      shop_domain: shop, delivery_id: deliveryId, topic, processing_status: "received"
+    });
+    if (deliveryError?.code !== "23505" && deliveryError) return NextResponse.json({ error: "Webhook receipt could not be recorded." }, { status: 500 });
+  }
 
   try {
     const { data: installation } = await admin.from("shopify_installations")
