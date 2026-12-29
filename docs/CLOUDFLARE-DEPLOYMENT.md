@@ -101,6 +101,7 @@ Cloudflare Workers Free currently includes 100,000 requests/day but limits CPU t
 
 - [ ] Cloudflare Workers build completes.
 - [ ] Worker responds on its `workers.dev` URL.
+- [ ] `https://YOUR_CLOUDFLARE_HOST/api/health` returns HTTP 200 and `supabasePublicConfig: true` (the endpoint reveals configuration presence only, never credentials).
 - [ ] Signup and login work.
 - [ ] Email verification and password reset return to Cloudflare.
 - [ ] Dashboard and analytics load with real Supabase data.
