@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+
+function verifyStripeSignature(raw: string, header: string | null, secret: string) {
+  if (!header) return false;
+  const parts = header.split(",").map((part) => part.split("=", 2));
+  const timestamp = parts.find(([key]) => key === "t")?.[1];
+  const signatures = parts.filter(([key]) => key === "v1").map(([, value]) => value);
+  if (!timestamp || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  const expected = createHmac("sha256", secret).update(`${timestamp}.${raw}`).digest("hex");
+  return signatures.some((signature) => {
+    const a = Buffer.from(expected); const b = Buffer.from(signature || "");
+    return a.length === b.length && timingSafeEqual(a, b);
+  });
+}
+
+type StripeEvent = { id: string; type: string; data: { object: Record<string, unknown> } };
+
+export async function POST(request: NextRequest) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 500 });
+  const raw = await request.text();
+  if (!verifyStripeSignature(raw, request.headers.get("stripe-signature"), secret)) {
+    return NextResponse.json({ error: "Invalid Stripe signature." }, { status: 401 });
+  }
+  let event: StripeEvent;
+  try { event = JSON.parse(raw) as StripeEvent; } catch { return NextResponse.json({ error: "Invalid event JSON." }, { status: 400 }); }
+  if (!event.id || !event.type || !event.data?.object) return NextResponse.json({ error: "Invalid Stripe event." }, { status: 400 });
+
+  const admin = createAdminClient();
+  const { error: insertError } = await admin.from("stripe_webhook_events").insert({ event_id: event.id, event_type: event.type });
+  if (insertError?.code === "23505") {
+    const { data: existing } = await admin.from("stripe_webhook_events").select("processed_at").eq("event_id", event.id).maybeSingle();
+    if (existing?.processed_at) return NextResponse.json({ received: true, duplicate: true });
+  } else if (insertError) {
+    return NextResponse.json({ error: "Event receipt could not be stored." }, { status: 500 });
+  }
+
+  const object = event.data.object;
+  const metadata = (object.metadata || {}) as Record<string, string>;
+  const tenantId = metadata.tenant_id || (object.client_reference_id as string | undefined) || "";
+  const customerId = typeof object.customer === "string" ? object.customer : null;
+  const subscriptionId = typeof object.id === "string" && event.type.startsWith("customer.subscription.") ? object.id : (typeof object.subscription === "string" ? object.subscription : null);
+  const planKey = metadata.plan_key && ["starter","growth","scale"].includes(metadata.plan_key) ? metadata.plan_key : "starter";
+
+  try {
+    if (event.type === "checkout.session.completed" && tenantId) {
+      await admin.from("workspace_subscriptions").upsert({
+        tenant_id: tenantId, plan_key: planKey, status: "active", billing_provider: "stripe",
+        stripe_customer_id: customerId, stripe_subscription_id: subscriptionId, updated_at: new Date().toISOString()
+      }, { onConflict: "tenant_id" });
+    } else if (event.type.startsWith("customer.subscription.") && tenantId) {
+      const status = String(object.status || "incomplete");
+      const safeStatus = ["trialing","active","past_due","canceled","incomplete","unpaid"].includes(status) ? status : "incomplete";
+      const epoch = (value: unknown) => typeof value === "number" ? new Date(value * 1000).toISOString() : null;
+      await admin.from("workspace_subscriptions").upsert({
+        tenant_id: tenantId, plan_key: planKey, status: safeStatus, billing_provider: "stripe",
+        stripe_customer_id: customerId, stripe_subscription_id: subscriptionId,
+        current_period_start: epoch(object.current_period_start),
+        current_period_end: epoch(object.current_period_end),
+        cancel_at_period_end: Boolean(object.cancel_at_period_end),
+        updated_at: new Date().toISOString()
+      }, { onConflict: "tenant_id" });
+    } else if (event.type === "invoice.payment_failed" && subscriptionId) {
+      await admin.from("workspace_subscriptions").update({ status: "past_due", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+    } else if (event.type === "invoice.paid" && subscriptionId) {
+      await admin.from("workspace_subscriptions").update({ status: "active", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+    }
+    await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_id", event.id);
+    return NextResponse.json({ received: true });
+  } catch {
+    return NextResponse.json({ error: "Stripe event processing failed; delivery may be retried." }, { status: 500 });
+  }
+}
