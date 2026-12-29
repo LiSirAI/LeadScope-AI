@@ -70,8 +70,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true, duplicate: true });
   }
   if (priorDelivery) {
-    await admin.from("shopify_webhook_events").update({ processing_status: "received" })
+    const { error } = await admin.from("shopify_webhook_events").update({ processing_status: "received" })
       .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+    if (error) return NextResponse.json({ error: "Webhook receipt could not be updated." }, { status: 500 });
   } else {
     const { error: deliveryError } = await admin.from("shopify_webhook_events").insert({
       shop_domain: shop, delivery_id: deliveryId, topic, processing_status: "received"
@@ -85,18 +86,27 @@ export async function POST(request: NextRequest) {
       .eq("shop_domain", shop).eq("status", "active").maybeSingle();
 
     if (topic === "app/uninstalled") {
-      await admin.from("shopify_orders").delete().eq("shop_domain", shop);
-      await admin.from("shopify_installations").update({
+      const { error: ordersError } = await admin.from("shopify_orders").delete().eq("shop_domain", shop);
+      if (ordersError) throw ordersError;
+      const { error: installationError } = await admin.from("shopify_installations").update({
         status: "uninstalled", encrypted_access_token: "revoked", uninstalled_at: new Date().toISOString()
       }).eq("shop_domain", shop);
-      await admin.from("shopify_billing_subscriptions").update({ status: "cancelled", confirmation_url: null, updated_at: new Date().toISOString() }).eq("shop_domain", shop);
+      if (installationError) throw installationError;
+      const { error: billingError } = await admin.from("shopify_billing_subscriptions").update({
+        status: "cancelled", confirmation_url: null, updated_at: new Date().toISOString()
+      }).eq("shop_domain", shop);
+      if (billingError) throw billingError;
     } else if (topic === "shop/redact") {
-      // Shopify's shop redaction request requires removal of all shop-linked records,
-      // including operational webhook receipt metadata.
-      await admin.from("shopify_orders").delete().eq("shop_domain", shop);
-      await admin.from("shopify_installations").delete().eq("shop_domain", shop);
-      await admin.from("shopify_billing_subscriptions").delete().eq("shop_domain", shop);
-      await admin.from("shopify_webhook_events").delete().eq("shop_domain", shop);
+      // Acknowledge Shopify's redaction request only after every shop-linked record
+      // has been deleted successfully. A failed step returns 500 so Shopify can retry.
+      const { error: ordersError } = await admin.from("shopify_orders").delete().eq("shop_domain", shop);
+      if (ordersError) throw ordersError;
+      const { error: installationError } = await admin.from("shopify_installations").delete().eq("shop_domain", shop);
+      if (installationError) throw installationError;
+      const { error: billingError } = await admin.from("shopify_billing_subscriptions").delete().eq("shop_domain", shop);
+      if (billingError) throw billingError;
+      const { error: eventsError } = await admin.from("shopify_webhook_events").delete().eq("shop_domain", shop);
+      if (eventsError) throw eventsError;
     } else if (topic === "app_subscriptions/update") {
       if (!installation?.shopify_shop_gid) throw new Error("Shopify store identity is missing");
       const active = await fetchShopifyAppPricingSubscription(installation.shopify_shop_gid);
@@ -140,23 +150,31 @@ export async function POST(request: NextRequest) {
           p_updated_at_shopify: order.updatedAt
         });
         if (error?.code === "54000") {
-          await admin.from("shopify_webhook_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() })
+          const { error: receiptError } = await admin.from("shopify_webhook_events")
+            .update({ processing_status: "ignored", processed_at: new Date().toISOString() })
             .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+          if (receiptError) throw receiptError;
           return NextResponse.json({ received: true, quotaLimitReached: true });
         }
         if (error) throw new Error("Shopify order could not be saved or its quota checked safely.");
-        await admin.from("shopify_installations").update({ last_order_sync_at: new Date().toISOString() }).eq("id", installation.id);
+        const { error: syncError } = await admin.from("shopify_installations")
+          .update({ last_order_sync_at: new Date().toISOString() }).eq("id", installation.id);
+        if (syncError) throw syncError;
       }
     } else if (topic === "customers/data_request" || topic === "customers/redact") {
       // LeadScope deliberately does not fetch or persist Shopify customer PII.
     } else {
-      await admin.from("shopify_webhook_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() })
+      const { error: receiptError } = await admin.from("shopify_webhook_events")
+        .update({ processing_status: "ignored", processed_at: new Date().toISOString() })
         .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+      if (receiptError) throw receiptError;
       return NextResponse.json({ received: true, ignored: true });
     }
 
-    await admin.from("shopify_webhook_events").update({ processing_status: "processed", processed_at: new Date().toISOString() })
+    const { error: processedError } = await admin.from("shopify_webhook_events")
+      .update({ processing_status: "processed", processed_at: new Date().toISOString() })
       .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+    if (processedError) throw processedError;
     return NextResponse.json({ received: true });
   } catch {
     await admin.from("shopify_webhook_events").update({ processing_status: "failed" })
