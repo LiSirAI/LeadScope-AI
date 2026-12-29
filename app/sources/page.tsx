@@ -23,7 +23,7 @@ type WebsiteStore = {
 };
 
 type SourcesProps = {
-  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string; shopify_billing?: string }>;
 };
 
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
@@ -138,6 +138,9 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <p className="notice success">Tracking {params.updated}.</p>
         )}
 
+        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Webhook registration: {params.webhooks === "registered" ? "complete" : "pending; check Shopify Dev Dashboard configuration"}.</p>}
+        {params.shopify_billing === "active" && <p className="notice success">Shopify subscription is active.</p>}
+        {params.shopify_billing === "not_active" && <p className="notice">Shopify did not activate the selected subscription.</p>}
         <section className="setup-card" id="shopify-connect">
           <div className="section-heading"><h2>{translate(locale,"connectShopify")}</h2><span className="count-pill">Shopify integration</span></div>
           <p className="muted">Connect a merchant store using Shopify OAuth. LeadScope requests the read_orders scope and stores only order totals, currency, dates and financial status—not customer names, email addresses or delivery addresses.</p>
