@@ -2,7 +2,7 @@
 
 This repository contains the SaaS foundation, website tracking/CRM, Shopify OAuth and order-sync integration, Stripe subscription billing, team access controls, and privacy webhook handlers. It is **not yet a Shopify App Store-ready application**; external credentials, merchant approval, App Bridge integration where required, policy review, and live testing remain release prerequisites.
 
-## Required Netlify environment variables
+## Required production environment variables
 
 Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 
@@ -36,7 +36,7 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile server verification key |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public | Cloudflare Turnstile widget site key |
 
-The lead-capture and tracking endpoints use the hosting edge's trusted client-IP header (`CF-Connecting-IP` on Cloudflare, with the Netlify header retained only for rollback) and fail closed with HTTP 503 until the server secrets are configured. The service-role key must only be stored in Netlify's server environment; it must never be exposed in browser code, HTML, logs, or a public repository.
+The lead-capture and tracking endpoints use the hosting edge's trusted client-IP header (`CF-Connecting-IP` on Cloudflare, with the Netlify header retained only for rollback) and fail closed with HTTP 503 until the server secrets are configured. The service-role key must only be stored as a server-side runtime secret (Cloudflare Worker secret or Netlify server environment); it must never be exposed in browser code, HTML, logs, or a public repository.
 
 ## Database migrations and retention
 
