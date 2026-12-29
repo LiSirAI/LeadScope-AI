@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createWorkspace, signOut } from "@/app/actions";
+import { getLocale, translate } from "@/lib/i18n";
 
 type Membership = {
   tenant_id: string;
@@ -24,6 +25,7 @@ type HomeProps = {
 
 export default async function Home({ searchParams }: HomeProps) {
   const params = await searchParams;
+  const locale = await getLocale();
   const supabase = await createClient();
 
   const {
@@ -69,18 +71,18 @@ export default async function Home({ searchParams }: HomeProps) {
         </div>
 
         <div className="user-area">
-          <Link href="/analytics">Analytics</Link>
-          <Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link>
-          <Link href="/sources">Website sources</Link>
+          <Link href="/analytics">{translate(locale,"analytics")}</Link>
+          <Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link>
+          <Link href="/sources">{translate(locale,"sources")}</Link>
           <span>{user.email}</span>
           <form action={signOut}>
-            <button className="ghost-button">Sign out</button>
+            <button className="ghost-button">{translate(locale,"signOut")}</button>
           </form>
         </div>
       </header>
 
       <section className="content">
-        <p className="eyebrow">YOUR GROWTH COMMAND CENTER</p>
+        <p className="eyebrow">LEADSCOPE AI · {translate(locale,"dashboard")}</p>
 
         <h1>
           {tenants.length > 0
