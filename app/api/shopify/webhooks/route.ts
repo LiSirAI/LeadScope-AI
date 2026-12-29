@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
-import { decryptShopifyToken, validShopDomain, verifyShopifyWebhook } from "@/lib/shopify/security";
+import { validShopDomain, verifyShopifyWebhook } from "@/lib/shopify/security";
+import { getShopifyAccessToken } from "@/lib/shopify/access-token";
 import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
 
 export const runtime = "nodejs";
@@ -85,7 +86,9 @@ export async function POST(request: NextRequest) {
       const { error: ordersError } = await admin.from("shopify_orders").delete().eq("shop_domain", shop);
       if (ordersError) throw ordersError;
       const { error: installationError } = await admin.from("shopify_installations").update({
-        status: "uninstalled", encrypted_access_token: "revoked", uninstalled_at: new Date().toISOString()
+        status: "uninstalled", encrypted_access_token: "revoked", encrypted_refresh_token: null,
+        access_token_expires_at: null, refresh_token_expires_at: null, refresh_lock_until: null,
+        uninstalled_at: new Date().toISOString()
       }).eq("shop_domain", shop);
       if (installationError) throw installationError;
       const { error: billingError } = await admin.from("shopify_billing_subscriptions").update({
@@ -131,7 +134,7 @@ export async function POST(request: NextRequest) {
       const orderPayload = payload as OrderPayload;
       const orderId = orderPayload.admin_graphql_api_id || (orderPayload.id ? `gid://shopify/Order/${orderPayload.id}` : "");
       if (!orderId) throw new Error("Order ID missing");
-      const token = decryptShopifyToken(installation.encrypted_access_token);
+      const token = await getShopifyAccessToken(installation.id);
       const order = await loadOrder(shop, token, orderId, installation.api_version);
       if (order) {
         // Atomically serialize the order upsert and monthly quota charge.
