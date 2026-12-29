@@ -117,10 +117,10 @@ revoke all on public.shopify_installations, public.shopify_webhook_events, publi
 drop policy if exists "workspace admins update non-owner members" on public.tenant_members;
 create policy "workspace admins update non-owner members" on public.tenant_members for update to authenticated
 using (role <> 'owner' and private.is_workspace_admin(tenant_id))
-with check (role <> 'owner' and public.is_workspace_admin(tenant_id));
+with check (role <> 'owner' and private.is_workspace_admin(tenant_id));
 drop policy if exists "workspace admins remove non-owner members" on public.tenant_members;
 create policy "workspace admins remove non-owner members" on public.tenant_members for delete to authenticated
-using (role <> 'owner' and public.is_workspace_admin(tenant_id));
+using (role <> 'owner' and private.is_workspace_admin(tenant_id));
 grant update, delete on public.tenant_members to authenticated;
 create or replace function public.accept_workspace_invitations_for_new_user()
 returns trigger language plpgsql security definer set search_path = pg_catalog, public as $$
