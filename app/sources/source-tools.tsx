@@ -4,6 +4,7 @@ import { useState } from "react";
 
 type Props = {
   publicKey: string;
+  trackerBaseUrl: string;
 };
 
 function consentCode(granted: boolean) {
@@ -15,9 +16,9 @@ window.dispatchEvent(
 );`;
 }
 
-export default function SourceSetupTools({ publicKey }: Props) {
+export default function SourceSetupTools({ publicKey, trackerBaseUrl }: Props) {
   const [copied, setCopied] = useState<"tracker" | "accept" | "reject" | null>(null);
-  const trackerCode = `<script src="https://leadscopeai.netlify.app/leadscope.js" data-site-key="${publicKey}"></script>`;
+  const trackerCode = `<script src="${trackerBaseUrl}/leadscope.js" data-site-key="${publicKey}"></script>`;
 
   async function copy(value: string, kind: "tracker" | "accept" | "reject") {
     try {
