@@ -36,6 +36,7 @@ create table if not exists public.shopify_installations (
   updated_at timestamptz not null default now()
 );
 create index if not exists idx_shopify_installations_tenant on public.shopify_installations(tenant_id);
+create unique index if not exists idx_shopify_one_active_store_per_workspace on public.shopify_installations(tenant_id) where status = 'active';
 create table if not exists public.shopify_orders (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references public.tenants(id) on delete cascade,
