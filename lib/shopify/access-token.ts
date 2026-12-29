@@ -75,7 +75,7 @@ export async function getShopifyAccessToken(
 
   try {
     row = await readInstallation(admin, installationId);
-    if (isFresh(row)) return decryptShopifyToken(row.encrypted_access_token);
+    if (isFresh(row) && !forceRefresh) return decryptShopifyToken(row.encrypted_access_token);
     if (!row.encrypted_refresh_token || !row.refresh_token_expires_at ||
         new Date(row.refresh_token_expires_at).getTime() <= Date.now()) {
       throw new Error("Shopify refresh token is missing or expired. Reconnect the store.");
