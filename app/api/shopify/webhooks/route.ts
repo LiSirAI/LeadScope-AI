@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 });
   }
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Webhook storage is not configured." }, { status: 500 });
   const admin = createAdminClient();
   const { data: priorDelivery, error: priorError } = await admin.from("shopify_webhook_events")
     .select("processing_status").eq("shop_domain", shop).eq("delivery_id", deliveryId).maybeSingle();
