@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export default function BillingActions({ workspaceId, hasCustomer }: { workspaceId: string; hasCustomer: boolean }) {
+export default function BillingActions({ workspaceId, hasCustomer, configured }: { workspaceId: string; hasCustomer: boolean; configured: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function start(plan: string) {
@@ -23,12 +23,12 @@ export default function BillingActions({ workspaceId, hasCustomer }: { workspace
       window.location.assign(data.url);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not open billing portal."); setBusy(false); }
   }
-  return <div className="billing-actions">
+  return <div className="billing-actions">\n    {!configured && <p className="notice">Stripe SaaS billing is not configured yet. Add the Stripe secret key and all three recurring Price IDs to the server environment before enabling checkout.</p>}
     {hasCustomer && <button className="ghost-button" disabled={busy} onClick={portal}>Manage subscription</button>}
     <div className="plan-grid">
-      <article className="plan-card"><h3>Starter</h3><p className="muted">For small teams validating their funnel.</p><button className="primary" disabled={busy} onClick={() => start("starter")}>Choose Starter</button></article>
-      <article className="plan-card"><h3>Growth</h3><p className="muted">For growing teams and active campaigns.</p><button className="primary" disabled={busy} onClick={() => start("growth")}>Choose Growth</button></article>
-      <article className="plan-card"><h3>Scale</h3><p className="muted">For larger workspaces and higher usage.</p><button className="primary" disabled={busy} onClick={() => start("scale")}>Choose Scale</button></article>
+      <article className="plan-card"><h3>Starter</h3><p className="muted">For small teams validating their funnel.</p><button className="primary" disabled={busy || !configured} onClick={() => start("starter")}>Choose Starter</button></article>
+      <article className="plan-card"><h3>Growth</h3><p className="muted">For growing teams and active campaigns.</p><button className="primary" disabled={busy || !configured} onClick={() => start("growth")}>Choose Growth</button></article>
+      <article className="plan-card"><h3>Scale</h3><p className="muted">For larger workspaces and higher usage.</p><button className="primary" disabled={busy || !configured} onClick={() => start("scale")}>Choose Scale</button></article>
     </div>
     {busy && <p className="fineprint">Connecting securely to Stripe…</p>}
     {error && <p className="notice error">{error}</p>}
