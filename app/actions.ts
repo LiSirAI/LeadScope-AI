@@ -18,6 +18,19 @@ function validEmail(email: string) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+function friendlyAuthError(error: { code?: string; message: string }) {
+  if (error.code === "over_email_send_rate_limit" || /email rate limit exceeded/i.test(error.message)) {
+    return "Too many emails were requested. Wait a few minutes, then use only the newest email link.";
+  }
+  if (error.code === "same_password" || /different from the old password/i.test(error.message)) {
+    return "Choose a new password that is different from your current password.";
+  }
+  if (error.code === "invalid_credentials" || /invalid login credentials/i.test(error.message)) {
+    return "The email or password is incorrect. Check them and try again.";
+  }
+  return error.message;
+}
+
 export async function signUp(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   const password = passwordValue(formData);
@@ -34,7 +47,7 @@ export async function signUp(formData: FormData) {
     options: { emailRedirectTo: `${siteUrl}/auth/callback` }
   });
 
-  if (error) redirect(`/signup?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/signup?error=${encodeURIComponent(friendlyAuthError(error))}`);
   if (data.session) redirect("/");
   redirect("/check-email");
 }
@@ -46,7 +59,7 @@ export async function signIn(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/login?error=${encodeURIComponent(friendlyAuthError(error))}`);
   const next = value(formData, "next");
   redirect(next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/");
 }
@@ -296,12 +309,12 @@ export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   if (!validEmail(email)) redirect("/forgot-password?error=Please%20enter%20a%20valid%20email%20address");
   const supabase = await createClient();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${siteUrl}/auth/callback?next=/update-password`
   });
-  if (error) redirect(`/forgot-password?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/forgot-password?error=${encodeURIComponent(friendlyAuthError(error))}`);
   redirect("/check-email");
 }
 
@@ -311,7 +324,7 @@ export async function updatePassword(formData: FormData) {
 
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password });
-  if (error) redirect(`/update-password?error=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/update-password?error=${encodeURIComponent(friendlyAuthError(error))}`);
   redirect("/?password_updated=1");
 }
 
