@@ -14,7 +14,12 @@ export async function GET(request: NextRequest) {
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.redirect(new URL("/login", request.url));
+  if (!user) {
+    // Preserve the install request so sign-in resumes the Shopify OAuth handoff.
+    const login = new URL("/login", request.url);
+    login.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+    return NextResponse.redirect(login);
+  }
   const { data: membership } = await supabase.from("tenant_members")
     .select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
   if (!membership || !["owner", "admin"].includes(membership.role)) {
@@ -29,9 +34,9 @@ export async function GET(request: NextRequest) {
   }
 
   const state = createOAuthState();
-  const callback = `${siteUrl.replace(/\/$/, "")}/api/shopify/callback`;
+  const callback = siteUrl.replace(/\/$/, "") + "/api/shopify/callback";
   const scopes = process.env.SHOPIFY_SCOPES || "read_orders";
-  const authorize = new URL(`https://${shop}/admin/oauth/authorize`);
+  const authorize = new URL("https://" + shop + "/admin/oauth/authorize");
   authorize.searchParams.set("client_id", clientId);
   authorize.searchParams.set("scope", scopes);
   authorize.searchParams.set("redirect_uri", callback);
