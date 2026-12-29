@@ -1,0 +1,101 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const TYPES = ["product", "seo", "social", "email"] as const;
+type ContentType = typeof TYPES[number];
+
+export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+  let body: { workspaceId?: unknown; language?: unknown; type?: unknown; productName?: unknown; audience?: unknown; features?: unknown; offer?: unknown; tone?: unknown };
+  try { body = await request.json(); } catch {
+    return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
+  }
+
+  const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : "";
+  const type = typeof body.type === "string" && TYPES.includes(body.type as ContentType) ? body.type as ContentType : null;
+  const productName = typeof body.productName === "string" ? body.productName.trim() : "";
+  const audience = typeof body.audience === "string" ? body.audience.trim() : "";
+  const features = typeof body.features === "string" ? body.features.trim() : "";
+  const offer = typeof body.offer === "string" ? body.offer.trim() : "";
+  const tone = typeof body.tone === "string" ? body.tone.trim() : "Clear and persuasive";
+  const language = body.language === "de" || body.language === "zh" ? body.language : "en";
+
+  if (!UUID.test(workspaceId) || !type || productName.length < 2 || productName.length > 120 ||
+      audience.length > 240 || features.length > 1200 || offer.length > 300 || tone.length > 80) {
+    return NextResponse.json({ error: "Check the workspace, content type and input lengths." }, { status: 400 });
+  }
+
+  const { data: membership, error: membershipError } = await supabase.from("tenant_members")
+    .select("role").eq("tenant_id", workspaceId).eq("user_id", user.id).maybeSingle();
+  if (membershipError || !membership) return NextResponse.json({ error: "Workspace access denied." }, { status: 403 });
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: "AI content generation is not configured on the server.", code: "AI_NOT_CONFIGURED" }, { status: 503 });
+  }
+
+  const admin = createAdminClient();
+  const { data: slotAvailable, error: throttleError } = await admin.rpc("consume_ai_insight_slot", { p_user_id: user.id });
+  if (throttleError) return NextResponse.json({ error: "AI request protection is temporarily unavailable." }, { status: 503 });
+  if (!slotAvailable) return NextResponse.json({ error: "Please wait at least 60 seconds before generating more AI content." }, { status: 429 });
+
+  const { data: usageAllowed, error: usageError } = await admin.rpc("consume_workspace_usage", {
+    p_tenant_id: workspaceId, p_metric_key: "ai_reports", p_quantity: 1
+  });
+  if (usageError) return NextResponse.json({ error: "AI usage quota could not be verified." }, { status: 503 });
+  if (!usageAllowed) return NextResponse.json({ error: "The workspace monthly AI quota has been reached. Upgrade the plan to continue." }, { status: 429 });
+
+  const languageName = language === "de" ? "German" : language === "zh" ? "Simplified Chinese" : "English";
+  const format = {
+    product: "Write a conversion-focused product page description with a short headline, benefit-led paragraphs and concise feature bullets.",
+    seo: "Create an SEO title (max 60 characters), meta description (max 155 characters), primary search phrase and 5 related search phrases.",
+    social: "Create one organic social post with a strong but honest opening, customer benefit, a clear call to action and 5 relevant hashtags.",
+    email: "Create a permission-based marketing email with 3 subject line options, preview text, concise body and one clear call to action."
+  }[type];
+
+  const prompt = [
+    "You are LeadScope AI, an ethical ecommerce growth copywriter.",
+    format,
+    `Write in ${languageName}. Tone: ${tone}.`,
+    "Use only facts supplied by the merchant. Never invent certifications, reviews, guarantees, product performance, stock scarcity, discounts, shipping promises or health claims.",
+    "Do not imply a customer has consented to marketing. For email, remind the merchant to send only to recipients with valid marketing permission and include their unsubscribe process.",
+    "Avoid keyword stuffing, deceptive urgency and unsupported superlatives. Make the output practical and ready for merchant review.",
+    "Merchant brief:",
+    JSON.stringify({ productName, audience, features, offer })
+  ].join("\n\n");
+
+  let response: Response;
+  try {
+    response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+        temperature: 0.65,
+        max_tokens: 900,
+        messages: [{ role: "user", content: prompt }]
+      }),
+      signal: AbortSignal.timeout(20000),
+      cache: "no-store"
+    });
+  } catch {
+    return NextResponse.json({ error: "The AI provider could not be reached. Please try again later." }, { status: 502 });
+  }
+  if (!response.ok) return NextResponse.json({ error: "The AI provider rejected the request. Check server-side AI configuration." }, { status: 502 });
+
+  const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+  const content = result.choices?.[0]?.message?.content?.trim();
+  if (!content) return NextResponse.json({ error: "The AI provider returned empty content." }, { status: 502 });
+
+  return NextResponse.json({ content, generatedAt: new Date().toISOString(), type, language }, {
+    headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
+  });
+}
