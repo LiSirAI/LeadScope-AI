@@ -256,6 +256,42 @@ export async function eraseVisitorData(formData: FormData) {
   redirect("/privacy?visitor_erased=1");
 }
 
+
+export async function createCampaign(formData: FormData) {
+  const tenantId = value(formData, "tenant_id");
+  const storeId = value(formData, "store_id");
+  const name = value(formData, "name");
+  const campaignKey = value(formData, "campaign_key").toLowerCase();
+
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !/^[0-9a-f-]{36}$/i.test(storeId) ||
+      name.length < 2 || name.length > 100 || !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(campaignKey)) {
+    redirect("/growth?error=Check%20the%20campaign%20name%20and%20key");
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { data: membership } = await supabase.from("tenant_members")
+    .select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin", "sales"].includes(membership.role)) {
+    redirect("/growth?error=You%20do%20not%20have%20permission%20to%20create%20campaigns");
+  }
+
+  const { data: store } = await supabase.from("stores")
+    .select("id").eq("id", storeId).eq("tenant_id", tenantId).maybeSingle();
+  if (!store) redirect("/growth?error=The%20selected%20store%20does%20not%20belong%20to%20this%20workspace");
+
+  const { error } = await supabase.from("campaigns").insert({
+    tenant_id: tenantId,
+    store_id: storeId,
+    name,
+    campaign_key: campaignKey
+  });
+  if (error) redirect("/growth?error=Campaign%20could%20not%20be%20saved.%20Check%20whether%20the%20campaign%20key%20already%20exists");
+  redirect("/growth?campaign_created=1");
+}
+
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
   if (!validEmail(email)) redirect("/forgot-password?error=Please%20enter%20a%20valid%20email%20address");
