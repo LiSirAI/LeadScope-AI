@@ -103,8 +103,8 @@ export async function getShopifyAccessToken(installationId: string): Promise<str
     } | null;
 
     if (!response.ok || !payload?.access_token || !payload.refresh_token ||
-        !Number.isFinite(payload.expires_in) || !Number.isFinite(payload.refresh_token_expires_in) ||
-        (payload.expires_in ?? 0) <= 0 || (payload.refresh_token_expires_in ?? 0) <= 0) {
+        typeof payload.expires_in !== "number" || !Number.isFinite(payload.expires_in) || payload.expires_in <= 0 ||
+        typeof payload.refresh_token_expires_in !== "number" || !Number.isFinite(payload.refresh_token_expires_in) || payload.refresh_token_expires_in <= 0) {
       if (payload?.error === "invalid_grant") {
         throw new Error("Shopify refresh token was rejected or expired. Reconnect the store to continue.");
       }
