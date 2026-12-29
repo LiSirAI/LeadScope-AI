@@ -25,7 +25,7 @@ export default function BillingActions({ workspaceId, hasCustomer, configured }:
   }
   return <div className="billing-actions">
     {!configured && <p className="notice">Stripe SaaS billing is not configured yet. Add the Stripe secret key and all three recurring Price IDs to the server environment before enabling checkout.</p>}
-    {hasCustomer && <button className="ghost-button" disabled={busy} onClick={portal}>Manage subscription</button>}
+    {hasCustomer && <button className="ghost-button" disabled={busy || !configured} onClick={portal}>Manage subscription</button>}
     <div className="plan-grid">
       <article className="plan-card"><h3>Starter</h3><p className="muted">For small teams validating their funnel.</p><button className="primary" disabled={busy || !configured} onClick={() => start("starter")}>Choose Starter</button></article>
       <article className="plan-card"><h3>Growth</h3><p className="muted">For growing teams and active campaigns.</p><button className="primary" disabled={busy || !configured} onClick={() => start("growth")}>Choose Growth</button></article>
