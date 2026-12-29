@@ -79,7 +79,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
     <p className="fineprint">Shopify App Pricing: <strong>{plan}</strong> · {billingStatus}{cancelAtEnd ? " · cancellation scheduled" : ""}</p>
     {periodEnd && <p className="fineprint">Current paid period ends {new Date(periodEnd).toLocaleDateString()}.</p>}
     <div className="team-actions">
-      <button className="primary" type="button" disabled={busy || !pricingConfigured} onClick={openPricing}>Choose or change plan in Shopify ↗</button>
+      <button className="primary" type="button" disabled={busy || !pricingConfigured || !partnerConfigured} onClick={openPricing}>Choose or change plan in Shopify ↗</button>
       {billingStatus === "active" && !cancelAtEnd && <button className="ghost-button" type="button" disabled={busy || !partnerConfigured} onClick={cancel}>Cancel at period end</button>}
     </div>
     {busy && <p className="fineprint">Connecting to Shopify…</p>}
