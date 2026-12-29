@@ -139,7 +139,8 @@ export async function GET(request: NextRequest) {
   try {
     const webhookUrl = `${siteUrl.replace(/\/$/, "")}/api/shopify/webhooks`;
     const version = process.env.SHOPIFY_API_VERSION || "2026-01";
-    const topics = ["APP_UNINSTALLED", "ORDERS_CREATE", "ORDERS_UPDATED", "CUSTOMERS_DATA_REQUEST", "CUSTOMERS_REDACT", "SHOP_REDACT"];
+    // App-level mandatory compliance webhooks must be configured in Shopify Dev Dashboard/app config, not per-shop GraphQL.
+    const topics = ["APP_UNINSTALLED", "ORDERS_CREATE", "ORDERS_UPDATED"];
     let allRegistered = true;
     for (const topic of topics) {
       const response = await fetch(`https://${shop}/admin/api/${version}/graphql.json`, {
