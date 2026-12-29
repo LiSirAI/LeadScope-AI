@@ -54,6 +54,7 @@ Public/runtime text variables:
 - `OPENAI_MODEL` (optional; defaults to `gpt-4.1-mini`)
 - `SHOPIFY_API_KEY` (Shopify app client ID)
 - `SHOPIFY_API_VERSION` (optional; defaults to `2026-10`)
+- `SHOPIFY_COMPLIANCE_WEBHOOKS_CONFIGURED` (optional; set to `true` only after verifying all three app-level compliance webhook topics in Shopify Dev Dashboard)
 - `SHOPIFY_SCOPES` (optional; defaults to `read_orders`)
 - `SHOPIFY_PARTNER_API_VERSION` (optional; defaults to `2026-10`)
 - `SHOPIFY_PARTNER_ID`
