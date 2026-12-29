@@ -7,12 +7,21 @@ function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
 }
 
+// Passwords are secrets, not labels: preserve every character exactly as entered.
+function passwordValue(formData: FormData) {
+  return String(formData.get("password") ?? "");
+}
+
+function validEmail(email: string) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 export async function signUp(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
-  const password = value(formData, "password");
+  const password = passwordValue(formData);
   const supabase = await createClient();
 
-  if (!email || password.length < 8) {
+  if (!validEmail(email) || password.length < 8) {
     redirect("/signup?error=Please%20enter%20a%20valid%20email%20and%20a%20password%20of%20at%20least%208%20characters");
   }
 
@@ -30,7 +39,8 @@ export async function signUp(formData: FormData) {
 
 export async function signIn(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
-  const password = value(formData, "password");
+  const password = passwordValue(formData);
+  if (!validEmail(email) || !password) redirect("/login?error=Please%20enter%20a%20valid%20email%20and%20password");
   const supabase = await createClient();
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -239,6 +249,7 @@ export async function eraseVisitorData(formData: FormData) {
 
 export async function requestPasswordReset(formData: FormData) {
   const email = value(formData, "email").toLowerCase();
+  if (!validEmail(email)) redirect("/forgot-password?error=Please%20enter%20a%20valid%20email%20address");
   const supabase = await createClient();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
@@ -250,7 +261,7 @@ export async function requestPasswordReset(formData: FormData) {
 }
 
 export async function updatePassword(formData: FormData) {
-  const password = value(formData, "password");
+  const password = passwordValue(formData);
   if (password.length < 8) redirect("/update-password?error=Password%20must%20be%20at%20least%208%20characters");
 
   const supabase = await createClient();
