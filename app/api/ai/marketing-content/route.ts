@@ -59,6 +59,9 @@ export async function POST(request: NextRequest) {
   if (throttleError) return NextResponse.json({ error: "AI request protection is temporarily unavailable." }, { status: 503 });
   if (!slotAvailable) return NextResponse.json({ error: "Please wait at least 60 seconds before generating more AI content." }, { status: 429 });
 
+  // Capture the quota month before reserving usage so a month boundary during
+  // the database call cannot make a later refund target the wrong period.
+  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
   const { data: usageAllowed, error: usageError } = await admin.rpc("consume_workspace_usage", {
     p_tenant_id: workspaceId, p_metric_key: "ai_reports", p_quantity: 1
   });
@@ -67,7 +70,7 @@ export async function POST(request: NextRequest) {
 
   // Refund the reserved monthly quota when the provider fails, so transient
   // upstream errors do not permanently consume a merchant's allowance.
-  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
+
   const refundUsage = async () => {
     const { data, error } = await admin.rpc("refund_workspace_usage", {
       p_tenant_id: workspaceId,
