@@ -72,6 +72,11 @@ export async function POST(request: NextRequest) {
   if (result.errors?.length || mutation?.userErrors?.length || !mutation?.confirmationUrl) {
     return NextResponse.json({ error: mutation?.userErrors?.map((e) => e.message).join("; ") || "Shopify returned no billing confirmation URL." }, { status: 502 });
   }
+  let confirmation: URL;
+  try { confirmation = new URL(mutation.confirmationUrl); } catch { return NextResponse.json({ error: "Shopify returned an invalid billing URL." }, { status: 502 }); }
+  if (confirmation.protocol !== "https:" || !confirmation.hostname.endsWith(".myshopify.com")) {
+    return NextResponse.json({ error: "Shopify returned an untrusted billing URL." }, { status: 502 });
+  }
   const { error } = await admin.from("shopify_billing_subscriptions").upsert({
     tenant_id: tenantId, shop_domain: shop, subscription_gid: mutation.appSubscription?.id || null,
     plan_key: plan, status: "pending", confirmation_url: mutation.confirmationUrl,
