@@ -46,6 +46,25 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const { data: noteRows } = leads.length ? await supabase.from("lead_notes").select("id,lead_id,body,created_at").in("lead_id", leads.map((l) => l.id)).order("created_at", { ascending: false }) : { data: [] as Note[] };
   const notes = (noteRows ?? []) as Note[];
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? "Website";
+  const getLeadPriority = (lead: Lead) => {
+    const ageDays = Math.max(0, (Date.now() - new Date(lead.created_at).getTime()) / 86400000);
+    let score = 0;
+    if (lead.status === "new") score += 25;
+    else if (lead.status === "qualified") score += 25;
+    else if (lead.status === "contacted") score += 12;
+    else if (lead.status === "won") score += 5;
+    if (lead.email || lead.phone) score += 15;
+    if (lead.message?.trim()) score += 15;
+    if (lead.full_name?.trim()) score += 5;
+    if (lead.source?.trim()) score += 5;
+    if (ageDays <= 1) score += 20;
+    else if (ageDays <= 3) score += 12;
+    else if (ageDays <= 7) score += 5;
+    else if (lead.status === "new" && ageDays > 14) score -= 10;
+    if (lead.status === "lost") score = 0;
+    score = Math.max(0, Math.min(100, score));
+    return { score, priority: score >= 65 ? "high" : score >= 40 ? "medium" : "low" };
+  };
   const statusCounts: Record<string, number | null> = {
     new: newCountResult.count,
     contacted: contactedCountResult.count,
@@ -58,7 +77,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
     <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
     <section className="content">
       <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>{translate(locale,"leadsTitle")}</h1>
-      <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown.</p>
+      <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown. Follow-up scores are transparent heuristics based on record completeness, status and recency, not AI predictions.</p>
       {params.error && <p className="notice error">{params.error}</p>}
       {params.created && <p className="notice success">Lead created.</p>}
       {params.updated && <p className="notice success">Lead status updated.</p>}
@@ -81,7 +100,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         {leadError && <p className="notice error">Could not load leads: {leadError.message}</p>}
         {!leads.length ? <div className="empty-state"><h3>No leads yet</h3><p className="muted">New website enquiries and manually added customers will appear here.</p></div> :
           <div className="lead-list">{leads.map((lead) => <article className="setup-card lead-card" key={lead.id}>
-            <div className="section-heading"><div><h3>{lead.full_name || lead.email || lead.phone || "Unnamed lead"}</h3><p className="muted">{[lead.email,lead.phone].filter(Boolean).join(" · ") || "No contact details"} · {storeName(lead.store_id)}</p></div><span className="status-pill">{lead.status}</span></div>
+            <div className="section-heading"><div><h3>{lead.full_name || lead.email || lead.phone || "Unnamed lead"}</h3><p className="muted">{[lead.email,lead.phone].filter(Boolean).join(" · ") || "No contact details"} · {storeName(lead.store_id)}</p></div><span className="status-pill">{lead.status}</span><span className="status-pill">{translate(locale,"followupPriority")}: {translate(locale,getLeadPriority(lead).priority === "high" ? "priorityHigh" : getLeadPriority(lead).priority === "medium" ? "priorityMedium" : "priorityLow")} · {getLeadPriority(lead).score}/100</span></div>
             {lead.message && <p>{lead.message}</p>}<p className="fineprint">Source: {lead.source || "Unknown"} · Created: {new Date(lead.created_at).toLocaleString("en-GB")}</p>
             <form action={updateLeadStatus} className="tracking-toggle"><input type="hidden" name="lead_id" value={lead.id}/><label>{translate(locale,"status")}<select name="status" defaultValue={lead.status}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="won">Won</option><option value="lost">Lost</option></select></label><label>{translate(locale,"dealValue")}<input name="estimated_value" type="number" min="0" max="1000000000" step="0.01" placeholder="Optional"/></label><label>{translate(locale,"currency")}<select name="currency" defaultValue="EUR"><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="CNY">CNY</option><option value="CHF">CHF</option></select></label><button className="ghost-button">{translate(locale,"updateStatus")}</button></form>
             <form action={eraseLeadPersonalData} className="tracking-toggle"><input type="hidden" name="lead_id" value={lead.id}/><label className="fineprint"><input type="checkbox" name="confirm" value="erase" required/> I confirm permanent erasure of this lead&apos;s personal data.</label><button className="ghost-button" type="submit">{translate(locale,"erasePersonalData")}</button></form>
