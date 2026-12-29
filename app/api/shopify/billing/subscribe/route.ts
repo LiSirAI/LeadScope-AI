@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
   if (!installation) return NextResponse.json({ error: "No active Shopify connection found." }, { status: 404 });
   const { data: existing } = await admin.from("shopify_billing_subscriptions")
     .select("plan_key,status").eq("shop_domain", shop).maybeSingle();
+  if (existing?.status === "pending") {
+    return NextResponse.json({ error: "A Shopify subscription approval is already pending for this store. Complete or decline it before starting another plan." }, { status: 409 });
+  }
   if (existing?.status === "active" && existing.plan_key === plan) {
     return NextResponse.json({ error: "This Shopify store already has this plan." }, { status: 409 });
   }
