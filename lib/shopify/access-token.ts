@@ -32,11 +32,15 @@ function isFresh(row: TokenRow) {
  * before expiry. A short database lease prevents simultaneous webhook/sync
  * requests from racing Shopify's one-time refresh-token rotation.
  */
-export async function getShopifyAccessToken(installationId: string): Promise<string> {
+export async function getShopifyAccessToken(
+  installationId: string,
+  options: { forceRefresh?: boolean } = {}
+): Promise<string> {
   const admin = createAdminClient();
+  const forceRefresh = options.forceRefresh === true;
   let row = await readInstallation(admin, installationId);
 
-  if (isFresh(row)) return decryptShopifyToken(row.encrypted_access_token);
+  if (isFresh(row) && !forceRefresh) return decryptShopifyToken(row.encrypted_access_token);
 
   if (!row.encrypted_refresh_token || !row.refresh_token_expires_at) {
     throw new Error("Shopify connection uses an outdated token format. Reconnect the store to renew authorization.");
@@ -64,7 +68,7 @@ export async function getShopifyAccessToken(installationId: string): Promise<str
     for (let attempt = 0; attempt < 6; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 350));
       row = await readInstallation(admin, installationId);
-      if (isFresh(row)) return decryptShopifyToken(row.encrypted_access_token);
+      if (isFresh(row) && !forceRefresh) return decryptShopifyToken(row.encrypted_access_token);
     }
     throw new Error("Shopify token refresh is already in progress. Retry the request shortly.");
   }
