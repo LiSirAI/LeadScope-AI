@@ -26,8 +26,6 @@ jobs:
         run: git config --global init.defaultObjectFormat sha256
       - name: Checkout
         uses: actions/checkout@v5
-        with:
-          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -44,6 +42,8 @@ jobs:
         run: npm run lint
       - name: TypeScript
         run: npm run typecheck
+      - name: Unit and security tests
+        run: npm test
       - name: Production build
         run: npm run build
       - name: Cloudflare Workers build
