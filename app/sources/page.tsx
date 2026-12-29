@@ -87,7 +87,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <div className="user-area">
           <Link href="/">{translate(locale,"dashboard")}</Link>
           <Link href="/analytics">{translate(locale,"analytics")}</Link>
-          <Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link>
+          <Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">{translate(locale,"signOut")}</button>
