@@ -183,6 +183,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           seo: translate(locale, "contentSeo"),
           social: translate(locale, "contentSocial"),
           email: translate(locale, "contentEmail"),
+          ads: translate(locale, "contentAds"),
           productName: translate(locale, "contentProductName"),
           audience: translate(locale, "contentAudience"),
           features: translate(locale, "contentFeatures"),
