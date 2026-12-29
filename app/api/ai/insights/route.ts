@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("occurred_at", since),
     supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("created_at", since).neq("status", "deleted"),
     supabase.from("conversions").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("converted_at", since),
-    supabase.from("shopify_orders").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId)
+    supabase.from("shopify_orders").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("created_at_shopify", since)
   ]) as CountResult[];
 
   const queryError = countQueries.find((result) => result.error)?.error;
