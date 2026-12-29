@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { encryptShopifyToken, validShopDomain, verifyShopifyQuery, safeEqual } from "@/lib/shopify/security";
 
 export const runtime = "nodejs";
@@ -52,6 +53,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify did not return an access token." }, { status: 502 });
   }
 
+  const sessionClient = await createClient();
+  const { data: { user } } = await sessionClient.auth.getUser();
+  if (!user) {
+    clearState();
+    return NextResponse.redirect(new URL("/login", siteUrl));
+  }
+  const { data: membership } = await sessionClient.from("tenant_members").select("role")
+    .eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin"].includes(membership.role)) {
+    clearState();
+    return NextResponse.json({ error: "Workspace authorization expired. Start the Shopify connection again." }, { status: 403 });
+  }
+
   try {
     const admin = createAdminClient();
     const { error } = await admin.from("shopify_installations").upsert({
@@ -70,6 +84,32 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify was authorized, but its encrypted connection could not be saved. Check server encryption and database configuration." }, { status: 500 });
   }
 
+  let webhookStatus = "pending";
+  try {
+    const webhookUrl = `${siteUrl.replace(/\\/$/, "")}/api/shopify/webhooks`;
+    const version = process.env.SHOPIFY_API_VERSION || "2026-01";
+    const topics = ["APP_UNINSTALLED", "ORDERS_CREATE", "ORDERS_UPDATED", "CUSTOMERS_DATA_REQUEST", "CUSTOMERS_REDACT", "SHOP_REDACT"];
+    let allRegistered = true;
+    for (const topic of topics) {
+      const response = await fetch(`https://${shop}/admin/api/${version}/graphql.json`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tokenData.access_token },
+        body: JSON.stringify({
+          query: "mutation CreateLeadScopeWebhook($topic: WebhookSubscriptionTopic!, $url: URL!) { webhookSubscriptionCreate(topic: $topic, webhookSubscription: { callbackUrl: $url, format: JSON }) { userErrors { field message } } }",
+          variables: { topic, url: webhookUrl }
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000)
+      });
+      if (!response.ok) { allRegistered = false; continue; }
+      const result = await response.json() as { data?: { webhookSubscriptionCreate?: { userErrors?: Array<{ message: string }> } }; errors?: unknown[] };
+      if (result.errors?.length || (result.data?.webhookSubscriptionCreate?.userErrors?.length ?? 0) > 0) allRegistered = false;
+    }
+    webhookStatus = allRegistered ? "registered" : "pending";
+  } catch {
+    webhookStatus = "pending";
+  }
+
   clearState();
-  return NextResponse.redirect(new URL("/sources?shopify=connected", siteUrl));
+  return NextResponse.redirect(new URL(`/sources?shopify=connected&webhooks=${webhookStatus}`, siteUrl));
 }
