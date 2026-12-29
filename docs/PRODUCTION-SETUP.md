@@ -18,11 +18,14 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `SHOPIFY_TOKEN_ENCRYPTION_KEY` | Secret | Base64-encoded 32-byte AES-256-GCM key for offline tokens |
 | `SHOPIFY_API_VERSION` | Server setting, optional | Shopify Admin GraphQL API version; defaults to `2026-01` |
 | `SHOPIFY_SCOPES` | Server setting, optional | Least-privilege scopes; defaults to `read_orders` |
-| `SHOPIFY_PLAN_STARTER_AMOUNT` | Server setting | Monthly Shopify App Subscription amount for Starter |
-| `SHOPIFY_PLAN_GROWTH_AMOUNT` | Server setting | Monthly Shopify App Subscription amount for Growth |
-| `SHOPIFY_PLAN_SCALE_AMOUNT` | Server setting | Monthly Shopify App Subscription amount for Scale |
-| `SHOPIFY_BILLING_CURRENCY` | Server setting, optional | Shopify App Subscription currency; defaults to USD |
-| `SHOPIFY_BILLING_TEST` | Server setting, optional | Defaults to test mode; set to `false` only for approved production billing |
+| `SHOPIFY_APP_HANDLE` | Server setting | Public Shopify App Store handle used for the hosted plan page |
+| `SHOPIFY_PARTNER_ID` | Server setting | Numeric Partner Dashboard organization ID |
+| `SHOPIFY_APP_GID` | Server setting | Shopify global app ID, e.g. `gid://shopify/App/...` |
+| `SHOPIFY_PARTNER_API_TOKEN` | Secret | Partner API client token with Manage apps and View financials permissions |
+| `SHOPIFY_PARTNER_API_VERSION` | Server setting, optional | Partner API version; defaults to `2026-10` |
+| `SHOPIFY_PLAN_HANDLE_STARTER` | Server setting | Exact Starter plan handle configured in Shopify App Pricing |
+| `SHOPIFY_PLAN_HANDLE_GROWTH` | Server setting | Exact Growth plan handle configured in Shopify App Pricing |
+| `SHOPIFY_PLAN_HANDLE_SCALE` | Server setting | Exact Scale plan handle configured in Shopify App Pricing |
 | `STRIPE_SECRET_KEY` | Secret | Stripe Checkout and Billing Portal API key |
 | `STRIPE_WEBHOOK_SECRET` | Secret | Stripe webhook signing secret |
 | `STRIPE_PRICE_STARTER` | Server setting | Stripe recurring Price ID for Starter |
@@ -52,6 +55,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 9. `supabase/phase10_ai_insight_throttle.sql`
 10. `supabase/phase11_shopify_app_billing.sql`
 11. `supabase/phase12_shopify_app_pricing.sql`
+11. `supabase/phase12_shopify_app_pricing.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
@@ -73,7 +77,7 @@ For a new public app, configure **Shopify App Pricing** plans in the Partner Das
 
 ## Stripe billing
 
-The Billing page provides subscription checkout and the Stripe Billing Portal for the independent LeadScope SaaS product. Create recurring Stripe Prices and configure all three Stripe Price IDs above. For Shopify App Store distribution, use the separate Shopify App Subscription flow shown on each connected Shopify store; Shopify App Store requirements do not permit Stripe/off-platform billing for Shopify-distributed app charges. Add `https://YOUR_APP_HOST/api/billing/webhook` as a Stripe webhook endpoint and subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, and `invoice.paid`. Stripe signatures are verified and event IDs are persisted for idempotency. No card data is stored in LeadScope. Product quotas are enforced by the database for tracking events/sessions, lead capture, AI reports and Shopify order imports. The displayed quotas are product limits; set actual Stripe prices in your own Stripe account.
+The Billing page provides subscription checkout and the Stripe Billing Portal for the independent LeadScope SaaS product. Create recurring Stripe Prices and configure all three Stripe Price IDs above. For Shopify App Store distribution, use Shopify App Pricing on the connected store; Stripe/off-platform billing is not used for Shopify-distributed app charges. Add `https://YOUR_APP_HOST/api/billing/webhook` as a Stripe webhook endpoint and subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, and `invoice.paid`. Stripe signatures are verified and event IDs are persisted for idempotency. No card data is stored in LeadScope. Product quotas are enforced by the database for tracking events/sessions, lead capture, AI reports and Shopify order imports. The displayed quotas are product limits; set actual Stripe prices in your own Stripe account.
 
 ## Cloudflare Turnstile
 
