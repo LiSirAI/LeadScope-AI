@@ -68,6 +68,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createAdminClient();
+    const { data: activeWorkspaceStore, error: activeStoreError } = await admin.from("shopify_installations")
+      .select("shop_domain").eq("tenant_id", tenantId).eq("status", "active").maybeSingle();
+    if (activeStoreError) throw activeStoreError;
+    if (activeWorkspaceStore && activeWorkspaceStore.shop_domain !== shop) {
+      clearState();
+      return NextResponse.json({ error: "Each LeadScope workspace can connect one active Shopify store. Create a separate workspace for another store." }, { status: 409 });
+    }
     const { data: existingInstallation, error: existingError } = await admin.from("shopify_installations")
       .select("tenant_id").eq("shop_domain", shop).maybeSingle();
     if (existingError) throw existingError;
