@@ -47,6 +47,31 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Audit Worker secret names without exposing values
+        shell: bash
+        run: |
+          if ! npx wrangler secret list --name leadscope-ai --format json > /tmp/leadscope-worker-secrets.json; then
+            echo "::warning::Worker secret inventory was unavailable; deployment will continue."
+            exit 0
+          fi
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const entries = JSON.parse(fs.readFileSync("/tmp/leadscope-worker-secrets.json", "utf8"));
+          const names = new Set(entries.map((entry) => entry.name));
+          const groups = {
+            core: ["SUPABASE_SERVICE_ROLE_KEY", "LEADSCOPE_RATE_LIMIT_SECRET"],
+            tracking: ["TURNSTILE_SECRET_KEY"],
+            ai: ["OPENAI_API_KEY"],
+            shopify: ["SHOPIFY_API_SECRET", "SHOPIFY_TOKEN_ENCRYPTION_KEY"],
+            shopifyPartnerBilling: ["SHOPIFY_PARTNER_API_TOKEN"]
+          };
+          for (const [feature, required] of Object.entries(groups)) {
+            const missing = required.filter((name) => !names.has(name));
+            console.log(missing.length
+              ? `::warning::${feature} secrets missing: ${missing.join(", ")}`
+              : `Worker secret check passed: ${feature}`);
+          }
+          NODE
       - name: Build and deploy Cloudflare Worker
         run: npm run cf:deploy
       - name: Verify Worker health endpoint
