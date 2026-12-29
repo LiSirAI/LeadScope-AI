@@ -56,8 +56,8 @@ export async function POST(request: NextRequest) {
         .select("id").eq("shop_domain", shop).eq("shopify_order_gid", order.id).maybeSingle();
       if (existingError) return NextResponse.json({ error: "Existing Shopify order could not be checked." }, { status: 500 });
       if (!existingOrder) {
-        const { data: allowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
-          p_tenant_id: tenantId, p_metric_key: "shopify_orders_synced", p_quantity: 1
+        const { data: allowed, error: quotaError } = await admin.rpc("consume_shopify_order_usage", {
+          p_tenant_id: tenantId, p_shop_domain: shop, p_quantity: 1
         });
         if (quotaError) return NextResponse.json({ error: "Workspace usage quota could not be checked." }, { status: 503 });
         if (!allowed) { quotaReached = true; break; }
