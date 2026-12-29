@@ -34,12 +34,11 @@ export async function readLimitedBody(
     reader.releaseLock();
   }
 
-  return { ok: true, body: new TextDecoder().decode(
-    chunks.reduce((all, chunk) => {
-      const merged = new Uint8Array(all.length + chunk.length);
-      merged.set(all);
-      merged.set(chunk, all.length);
-      return merged;
-    }, new Uint8Array())
-  ) };
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, body: new TextDecoder().decode(bytes) };
 }
