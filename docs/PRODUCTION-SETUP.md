@@ -17,7 +17,7 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `SHOPIFY_API_SECRET` | Secret | Shopify OAuth and webhook HMAC secret |
 | `SHOPIFY_TOKEN_ENCRYPTION_KEY` | Secret | Base64-encoded 32-byte AES-256-GCM key for offline tokens |
 | `SHOPIFY_API_VERSION` | Server setting, optional | Shopify Admin GraphQL API version; defaults to `2026-01` |
-| `SHOPIFY_SCOPES` | Server setting, optional | Least-privilege scopes; defaults to `read_orders` |
+| `SHOPIFY_SCOPES` | Server setting, optional | Least-privilege scopes; defaults to `read_orders` |\n| `SHOPIFY_PLAN_STARTER_AMOUNT` | Server setting | Monthly Shopify App Subscription amount for Starter |\n| `SHOPIFY_PLAN_GROWTH_AMOUNT` | Server setting | Monthly Shopify App Subscription amount for Growth |\n| `SHOPIFY_PLAN_SCALE_AMOUNT` | Server setting | Monthly Shopify App Subscription amount for Scale |\n| `SHOPIFY_BILLING_CURRENCY` | Server setting, optional | Shopify App Subscription currency; defaults to USD |\n| `SHOPIFY_BILLING_TEST` | Server setting, optional | Defaults to test mode; set to `false` only for approved production billing |
 | `STRIPE_SECRET_KEY` | Secret | Stripe Checkout and Billing Portal API key |
 | `STRIPE_WEBHOOK_SECRET` | Secret | Stripe webhook signing secret |
 | `STRIPE_PRICE_STARTER` | Server setting | Stripe recurring Price ID for Starter |
@@ -44,7 +44,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 6. `supabase/phase7_active_session_time.sql`
 7. `supabase/phase8_consent_withdrawal.sql`
 8. `supabase/phase9_commercial_shopify_team.sql`
-9. `supabase/phase10_ai_insight_throttle.sql`
+9. `supabase/phase10_ai_insight_throttle.sql`\n10. `supabase/phase11_shopify_app_billing.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
@@ -60,9 +60,9 @@ The initial scope is `read_orders` only. Order sync requests only order ID, disp
 
 Shopify store connection, OAuth, order sync and webhook processing are implemented as integration code, but they are not certified App Store ready. Shopify's current App Store requirements expect embedded admin UX using App Bridge/session-token authentication and prohibit asking merchants to manually enter a myshopify.com domain during installation. The current developer-preview domain form must be replaced with Shopify-initiated installation before public listing. Complete Dev Dashboard configuration, scopes approval, data-protection review, embedded app UX, and real development-store install/uninstall/privacy-webhook tests before public release.
 
-## Stripe billing
+## Shopify App Store billing\n\nThe Sources page also provides Shopify-native recurring subscriptions using `appSubscriptionCreate`, the merchant approval confirmation URL, and `APP_SUBSCRIPTIONS_UPDATE` webhook reconciliation. Configure the three monthly plan amounts and keep `SHOPIFY_BILLING_TEST` enabled while testing. Shopify-native subscription state is stored per connected shop and is used by the Shopify order-sync quota. This still requires a real development-store approval, cancellation, plan-change, and webhook test.\n\n## Stripe billing
 
-The Billing page provides subscription checkout and the Stripe Billing Portal. Create recurring Stripe Prices and configure all three Price IDs above. Add `https://YOUR_APP_HOST/api/billing/webhook` as a Stripe webhook endpoint and subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, and `invoice.paid`. Stripe signatures are verified and event IDs are persisted for idempotency. No card data is stored in LeadScope. Product quotas are enforced by the database for tracking events/sessions, lead capture, AI reports and Shopify order imports. The displayed quotas are product limits; set actual Stripe prices in your own Stripe account.
+The Billing page provides subscription checkout and the Stripe Billing Portal for the independent LeadScope SaaS product. Create recurring Stripe Prices and configure all three Stripe Price IDs above. For Shopify App Store distribution, use the separate Shopify App Subscription flow shown on each connected Shopify store; Shopify App Store requirements do not permit Stripe/off-platform billing for Shopify-distributed app charges. Add `https://YOUR_APP_HOST/api/billing/webhook` as a Stripe webhook endpoint and subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, and `invoice.paid`. Stripe signatures are verified and event IDs are persisted for idempotency. No card data is stored in LeadScope. Product quotas are enforced by the database for tracking events/sessions, lead capture, AI reports and Shopify order imports. The displayed quotas are product limits; set actual Stripe prices in your own Stripe account.
 
 ## Cloudflare Turnstile
 
