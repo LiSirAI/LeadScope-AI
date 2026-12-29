@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     plan: planKey,
     status: active ? "active" : "not subscribed",
-    planHandle: active?.items?.[0]?.handle || null,
+    planHandle: active ? shopifyPlanHandle(active.items) : null,
     billingPeriod: active?.billingPeriod || null,
     currentPeriodEnd: active?.currentBillingCycle?.endTime || null,
     trialEndsAt: active?.trialEndsAt || null,
