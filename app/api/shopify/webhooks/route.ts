@@ -95,8 +95,8 @@ export async function POST(request: NextRequest) {
           .select("id").eq("shop_domain", shop).eq("shopify_order_gid", order.id).maybeSingle();
         if (existingError) throw new Error("Existing Shopify order could not be checked");
         if (!existingOrder) {
-          const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
-            p_tenant_id: installation.tenant_id, p_metric_key: "shopify_orders_synced", p_quantity: 1
+          const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_shopify_order_usage", {
+            p_tenant_id: installation.tenant_id, p_shop_domain: shop, p_quantity: 1
           });
           if (quotaError) throw new Error("Shopify usage quota check failed");
           if (!quotaAllowed) {
