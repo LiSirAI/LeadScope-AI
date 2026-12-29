@@ -47,6 +47,15 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   const sourceRows = (sessionRows.data ?? []) as SessionRow[];
   const orderData = (orderRows.data ?? []) as OrderRow[];
   const taggedSessions = sourceRows.filter((row) => Boolean(row.source || row.medium || row.campaign)).length;
+  const campaignBreakdown = [...sourceRows.reduce((map, row) => {
+    const key = row.campaign?.trim() || "";
+    if (!key) return map;
+    const current = map.get(key) ?? { campaign: key, source: row.source || "—", medium: row.medium || "—", sessions: 0 };
+    current.sessions += 1;
+    map.set(key, current);
+    return map;
+  }, new Map<string, { campaign: string; source: string; medium: string; sessions: number }>()).values()]
+    .sort((a, b) => b.sessions - a.sessions).slice(0, 5);
   const paidRevenue = new Map<string, number>();
   for (const order of orderData) {
     if (order.financial_status === "PAID") {
@@ -127,6 +136,18 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           <article className="metric-card"><span className="metric-label">{translate(locale, "shopifyOrders")}</span><strong className="metric-value">{orders.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
           <article className="metric-card"><span className="metric-label">{translate(locale, "paidShopifyValue")}</span><strong className="metric-value growth-revenue">{revenueLabel}</strong><span className="metric-note">Paid orders in synced data</span></article>
         </div>
+        <section className="analytics-panel growth-campaign-performance">
+          <div className="section-heading"><div><h2>{translate(locale, "campaignPerformanceTitle")}</h2><p className="muted">{translate(locale, "campaignPerformanceIntro")}</p></div></div>
+          {campaignBreakdown.length ? (
+            <div className="growth-campaign-list">
+              {campaignBreakdown.map((item) => <div className="growth-campaign-row" key={item.campaign}>
+                <div><strong>{item.campaign}</strong><span>{item.source} · {item.medium}</span></div>
+                <strong>{item.sessions.toLocaleString()} <small>{translate(locale, "sessions")}</small></strong>
+              </div>)}
+            </div>
+          ) : <p className="muted">{translate(locale, "campaignPerformanceEmpty")}</p>}
+          <p className="fineprint">{translate(locale, "campaignPerformanceSample")}</p>
+        </section>
         <div className="section-heading growth-heading"><div><h2>{translate(locale, "growthActions")}</h2><p className="muted">{translate(locale, "growthActionsIntro")}</p></div><span className="status-pill">{recommendations.length} {translate(locale, "recommendations")}</span></div>
         {recommendations.length === 0 ? (
           <section className="analytics-panel"><h2>{translate(locale, "growthNoActions")}</h2><p className="muted">{translate(locale, "growthNoActionsIntro")}</p><Link className="action-link" href="/analytics">{translate(locale, "analytics")} ↗</Link></section>
