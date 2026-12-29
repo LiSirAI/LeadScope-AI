@@ -11,3 +11,10 @@ dist
 .vercel
 .DS_Store
 *.log
+
+# Cloudflare Workers / OpenNext
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+cloudflare-env.d.ts
