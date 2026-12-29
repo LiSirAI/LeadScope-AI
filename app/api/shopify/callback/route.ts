@@ -59,6 +59,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify did not return a valid access token." }, { status: 502 });
   }
 
+  const grantedScopes = (tokenData.scope || "").split(",").map((scope) => scope.trim()).filter(Boolean);
+  const requiredScopes = (process.env.SHOPIFY_SCOPES || "read_orders").split(",").map((scope) => scope.trim()).filter(Boolean);
+  const missingScopes = requiredScopes.filter((scope) => !grantedScopes.includes(scope));
+  if (missingScopes.length > 0) {
+    clearState();
+    return NextResponse.json({
+      error: "Shopify authorization did not grant all permissions required by LeadScope. Reinstall the app and approve the requested permissions.",
+      missingScopes
+    }, { status: 403 });
+  }
+
   const shopInfoResponse = await fetch(`https://${shop}/admin/api/${process.env.SHOPIFY_API_VERSION || "2026-10"}/graphql.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tokenData.access_token },
@@ -123,7 +134,7 @@ export async function GET(request: NextRequest) {
       shopify_shop_gid: shopifyShopGid,
       store_handle: storeHandle,
       encrypted_access_token: encryptShopifyToken(tokenData.access_token),
-      scopes: (tokenData.scope || "").split(",").map((scope) => scope.trim()).filter(Boolean),
+      scopes: grantedScopes,
       api_version: process.env.SHOPIFY_API_VERSION || "2026-10",
       status: "active",
       uninstalled_at: null,
