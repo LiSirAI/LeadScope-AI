@@ -95,22 +95,28 @@ drop policy if exists "members read workspace usage" on public.workspace_usage_m
 create policy "members read workspace usage" on public.workspace_usage_monthly for select to authenticated using (public.is_tenant_member(tenant_id));
 drop policy if exists "members read shopify orders" on public.shopify_orders;
 create policy "members read shopify orders" on public.shopify_orders for select to authenticated using (public.is_tenant_member(tenant_id));
-create or replace function public.is_workspace_admin(check_tenant uuid)
-returns boolean language sql stable security invoker set search_path = pg_catalog, public as $
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+create or replace function private.is_workspace_admin(check_tenant uuid)
+returns boolean language sql stable security definer set search_path = pg_catalog, public as $$
   select auth.uid() is not null and exists (
     select 1 from public.tenant_members tm where tm.tenant_id = check_tenant
       and tm.user_id = auth.uid() and tm.role in ('owner','admin')
   );
-$;
-revoke all on function public.is_workspace_admin(uuid) from public, anon;
-grant execute on function public.is_workspace_admin(uuid) to authenticated;
+$$;
+revoke all on function private.is_workspace_admin(uuid) from public, anon;
+grant execute on function private.is_workspace_admin(uuid) to authenticated;
+drop policy if exists "workspace admins read all workspace members" on public.tenant_members;
+create policy "workspace admins read all workspace members" on public.tenant_members
+for select to authenticated using (private.is_workspace_admin(tenant_id));
 drop policy if exists "workspace admins read invitations" on public.workspace_invitations;
-create policy "workspace admins read invitations" on public.workspace_invitations for select to authenticated using (public.is_workspace_admin(tenant_id));
+create policy "workspace admins read invitations" on public.workspace_invitations for select to authenticated using (private.is_workspace_admin(tenant_id));
 grant select on public.workspace_subscriptions, public.workspace_usage_monthly, public.shopify_orders, public.workspace_invitations to authenticated;
 revoke all on public.shopify_installations, public.shopify_webhook_events, public.stripe_webhook_events from public, anon, authenticated;
 drop policy if exists "workspace admins update non-owner members" on public.tenant_members;
 create policy "workspace admins update non-owner members" on public.tenant_members for update to authenticated
-using (role <> 'owner' and public.is_workspace_admin(tenant_id))
+using (role <> 'owner' and private.is_workspace_admin(tenant_id))
 with check (role <> 'owner' and public.is_workspace_admin(tenant_id));
 drop policy if exists "workspace admins remove non-owner members" on public.tenant_members;
 create policy "workspace admins remove non-owner members" on public.tenant_members for delete to authenticated
