@@ -3,13 +3,17 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
+import CampaignBuilder from "./campaign-builder";
 
 type Tenant = { id: string; name: string };
 type SessionRow = { source: string | null; medium: string | null; campaign: string | null };
 type OrderRow = { total_amount: number; currency: string; financial_status: string | null };
 type Recommendation = { priority: "high" | "medium"; title: string; evidence: string; action: string; href: string; linkLabel: string };
 
-export default async function GrowthPage() {
+type GrowthProps = { searchParams: Promise<{ campaign_created?: string; error?: string }> };
+
+export default async function GrowthPage({ searchParams }: GrowthProps) {
+  const params = await searchParams;
   const locale = await getLocale();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -37,6 +41,7 @@ export default async function GrowthPage() {
   const sessions = sessionCount.count ?? 0;
   const leads = leadCount.count ?? 0;
   const orders = orderCount.count ?? 0;
+  const campaignStores = (storeResult.data ?? []).map((store) => ({ id: store.id, name: store.name }));
   const hasShopify = (storeResult.data ?? []).some((store) => store.platform === "shopify");
   const sourceRows = (sessionRows.data ?? []) as SessionRow[];
   const orderData = (orderRows.data ?? []) as OrderRow[];
@@ -113,6 +118,8 @@ export default async function GrowthPage() {
         <h1>{translate(locale, "growthTitle")}</h1>
         <p className="muted">{translate(locale, "growthIntro")}</p>
         {dataError && <p className="notice error">{dataError.message}</p>}
+        {params.campaign_created && <p className="notice success">{translate(locale, "campaignCreated")}</p>}
+        {params.error && <p className="notice error">{params.error}</p>}
         <div className="metrics-grid growth-metrics">
           <article className="metric-card"><span className="metric-label">{translate(locale, "sessions")}</span><strong className="metric-value">{sessions.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
           <article className="metric-card"><span className="metric-label">{translate(locale, "leads")}</span><strong className="metric-value">{leads.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
@@ -133,6 +140,20 @@ export default async function GrowthPage() {
             ))}
           </div>
         )}
+        <CampaignBuilder tenantId={tenantId} stores={campaignStores} labels={{
+          title: translate(locale, "campaignBuilderTitle"),
+          intro: translate(locale, "campaignBuilderIntro"),
+          store: translate(locale, "campaignStore"),
+          name: translate(locale, "campaignName"),
+          key: translate(locale, "campaignKey"),
+          destination: translate(locale, "campaignDestination"),
+          source: translate(locale, "campaignSource"),
+          medium: translate(locale, "campaignMedium"),
+          copy: translate(locale, "campaignCopy"),
+          create: translate(locale, "campaignCreate"),
+          noStores: translate(locale, "campaignNoStores"),
+          invalidUrl: translate(locale, "campaignInvalidUrl")
+        }} />
         <p className="fineprint">{translate(locale, "growthDisclaimer")}</p>
       </section>
     </main>
