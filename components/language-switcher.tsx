@@ -13,5 +13,5 @@ export default function LanguageSwitcher({ initialLocale }: { initialLocale: Loc
     document.cookie = `leadscope_locale=${next}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
     router.refresh();
   }
-  return <div className="global-language-switcher"><label htmlFor="global-locale">Language</label><select id="global-locale" aria-label="Language" value={locale} onChange={(event) => change(event.target.value as Locale)}><option value="en">English</option><option value="de">Deutsch</option><option value="zh">简体中文</option></select></div>;
+  return <div className="global-language-switcher"><label htmlFor="global-locale">{locale === "de" ? "Sprache" : locale === "zh" ? "语言" : "Language"}</label><select id="global-locale" aria-label="Language" value={locale} onChange={(event) => change(event.target.value as Locale)}><option value="en">English</option><option value="de">Deutsch</option><option value="zh">简体中文</option></select></div>;
 }
