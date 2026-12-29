@@ -1,28 +1,63 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, status, prices, currency }: { workspaceId: string; shopDomain: string; currentPlan: string; status: string; prices: Record<string,string>; currency: string }) {
+type StatusResult = {
+  plan?: string;
+  status?: string;
+  planHandle?: string | null;
+  currentPeriodEnd?: string | null;
+  trialEndsAt?: string | null;
+  cancelAtEndOfCycle?: boolean;
+  error?: string;
+};
+
+export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, status }: { workspaceId: string; shopDomain: string; currentPlan: string; status: string }) {
+  const [plan, setPlan] = useState(currentPlan);
+  const [billingStatus, setBillingStatus] = useState(status);
+  const [periodEnd, setPeriodEnd] = useState<string | null>(null);
+  const [cancelAtEnd, setCancelAtEnd] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  async function subscribe(plan: string) {
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      const query = new URLSearchParams({ workspace: workspaceId, shop: shopDomain });
+      const response = await fetch("/api/shopify/billing/status?" + query.toString(), { cache: "no-store" });
+      const result = await response.json() as StatusResult;
+      if (!response.ok) throw new Error(result.error || "Could not verify Shopify subscription.");
+      setPlan(result.plan || "free");
+      setBillingStatus(result.status || "not subscribed");
+      setPeriodEnd(result.currentPeriodEnd || null);
+      setCancelAtEnd(Boolean(result.cancelAtEndOfCycle));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not verify Shopify subscription.");
+    }
+  }, [workspaceId, shopDomain]);
+
+  useEffect(() => { void refreshStatus(); }, [refreshStatus]);
+
+  async function openPricing() {
     setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/shopify/billing/subscribe", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, shopDomain, plan })
+        body: JSON.stringify({ workspaceId, shopDomain })
       });
-      const result = await response.json() as { confirmationUrl?: string; error?: string };
-      if (!response.ok || !result.confirmationUrl) throw new Error(result.error || "Could not start Shopify subscription.");
-      window.location.assign(result.confirmationUrl);
+      const result = await response.json() as { url?: string; error?: string };
+      if (!response.ok || !result.url) throw new Error(result.error || "Could not open Shopify App Pricing.");
+      const destination = new URL(result.url);
+      if (destination.protocol !== "https:" || destination.hostname !== "admin.shopify.com") throw new Error("Shopify returned an untrusted plan selection URL.");
+      window.location.assign(destination.toString());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not start Shopify subscription.");
+      setError(e instanceof Error ? e.message : "Could not open Shopify App Pricing.");
       setBusy(false);
     }
   }
+
   async function cancel() {
-    if (!window.confirm("Cancel the Shopify app subscription for this store? This stops future renewals and may affect plan limits.")) return;
+    if (!window.confirm("Schedule cancellation of this Shopify app subscription at the end of the current billing cycle?")) return;
     setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/shopify/billing/cancel", {
@@ -30,23 +65,22 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
         body: JSON.stringify({ workspaceId, shopDomain })
       });
       const result = await response.json() as { status?: string; error?: string };
-      if (!response.ok) throw new Error(result.error || "Could not cancel Shopify subscription.");
-      setSuccess("Shopify subscription status: " + (result.status || "updated") + ". Refresh this page to verify.");
+      if (!response.ok) throw new Error(result.error || "Could not schedule cancellation.");
+      setSuccess("Cancellation scheduled for the end of the current billing cycle.");
+      await refreshStatus();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not cancel Shopify subscription.");
+      setError(e instanceof Error ? e.message : "Could not schedule cancellation.");
     } finally { setBusy(false); }
   }
-  const priceLabel = (plan: string) => { const amount = Number(prices[plan]); return Number.isFinite(amount) && amount > 0 ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount) + " / month" : "Price not configured"; };
-  const canChoose = (plan: string) => Number.isFinite(Number(prices[plan])) && Number(prices[plan]) > 0 && status !== "pending" && !(status === "active" && currentPlan === plan);
+
   return <div className="shopify-billing-control">
-    <p className="fineprint">Shopify App plan: {currentPlan} · {status}</p>
+    <p className="fineprint">Shopify App Pricing: <strong>{plan}</strong> · {billingStatus}{cancelAtEnd ? " · cancellation scheduled" : ""}</p>
+    {periodEnd && <p className="fineprint">Current paid period ends {new Date(periodEnd).toLocaleDateString()}.</p>}
     <div className="team-actions">
-      <button className="ghost-button" disabled={busy || !canChoose("starter")} onClick={() => subscribe("starter")}>{`Starter · ${priceLabel("starter")}`}</button>
-      <button className="ghost-button" disabled={busy || !canChoose("growth")} onClick={() => subscribe("growth")}>{`Growth · ${priceLabel("growth")}`}</button>
-      <button className="ghost-button" disabled={busy || !canChoose("scale")} onClick={() => subscribe("scale")}>{`Scale · ${priceLabel("scale")}`}</button>
+      <button className="primary" type="button" disabled={busy} onClick={openPricing}>Choose or change plan in Shopify ↗</button>
+      {billingStatus === "active" && !cancelAtEnd && <button className="ghost-button" type="button" disabled={busy} onClick={cancel}>Cancel at period end</button>}
     </div>
-    {status === "active" && <button className="ghost-button" type="button" disabled={busy} onClick={cancel}>Cancel Shopify plan</button>}
-    {busy && <p className="fineprint">Waiting for Shopify approval…</p>}
+    {busy && <p className="fineprint">Connecting to Shopify…</p>}
     {error && <p className="notice error">{error}</p>}
     {success && <p className="notice success">{success}</p>}
   </div>;
