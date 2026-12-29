@@ -88,20 +88,49 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     supabase.from("visitors").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
-    supabase.from("leads").select("id,status,created_at").eq("tenant_id", tenantId),
-    supabase.from("conversions").select("id,value,currency", { count: "exact" }).eq("tenant_id", tenantId),
+    supabase.from("leads").select("id,status,created_at", { count: "exact" }).eq("tenant_id", tenantId).order("created_at", { ascending: false }).range(0, 999),
+    supabase.from("conversions").select("id,value,currency", { count: "exact" }).eq("tenant_id", tenantId).order("converted_at", { ascending: false }).range(0, 999),
     supabase.from("sessions").select("id,started_at,active_duration_seconds,source,medium,campaign,landing_page").eq("tenant_id", tenantId).gte("started_at", sinceIso).order("started_at", { ascending: true }).limit(2000),
     supabase.from("events").select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId).gte("occurred_at", sinceIso).order("occurred_at", { ascending: false }).limit(2000),
     supabase.from("stores").select("id,name,domain").eq("tenant_id", tenantId).eq("platform", "website")
   ]);
 
-  const queryError = visitorResult.error ?? sessionCountResult.error ?? eventCountResult.error ?? leadResult.error ?? conversionResult.error ?? sessionRowsResult.error ?? eventRowsResult.error ?? storeResult.error;
   const sessions = (sessionRowsResult.data ?? []) as SessionRow[];
   const events = (eventRowsResult.data ?? []) as EventRow[];
   const leads = (leadResult.data ?? []) as LeadRow[];
+  const conversions = [...(conversionResult.data ?? [])];
   const stores = (storeResult.data ?? []) as StoreRow[];
+
+  // Supabase's default API row limit can truncate large workspaces. Page through
+  // all CRM and conversion rows so pipeline and revenue figures remain accurate.
+  let leadPageFrom = 1000;
+  let conversionPageFrom = 1000;
+  let pagedQueryError: { message: string } | null = null;
+  while (leads.length >= leadPageFrom) {
+    const { data, error } = await supabase.from("leads")
+      .select("id,status,created_at").eq("tenant_id", tenantId)
+      .order("created_at", { ascending: false }).range(leadPageFrom, leadPageFrom + 999);
+    if (error) { pagedQueryError = error; break; }
+    const page = (data ?? []) as LeadRow[];
+    leads.push(...page);
+    if (page.length < 1000) break;
+    leadPageFrom += 1000;
+  }
+  while (!pagedQueryError && conversions.length >= conversionPageFrom) {
+    const { data, error } = await supabase.from("conversions")
+      .select("id,value,currency").eq("tenant_id", tenantId)
+      .order("converted_at", { ascending: false }).range(conversionPageFrom, conversionPageFrom + 999);
+    if (error) { pagedQueryError = error; break; }
+    const page = data ?? [];
+    conversions.push(...page);
+    if (page.length < 1000) break;
+    conversionPageFrom += 1000;
+  }
+
+  const queryError = visitorResult.error ?? sessionCountResult.error ?? eventCountResult.error ?? leadResult.error ?? conversionResult.error ?? sessionRowsResult.error ?? eventRowsResult.error ?? storeResult.error ?? pagedQueryError;
   const sessionTotal = sessionCountResult.count ?? 0;
-  const conversionTotal = conversionResult.count ?? 0;
+  const leadTotal = leadResult.count ?? leads.length;
+  const conversionTotal = conversionResult.count ?? conversions.length;
   const averageActiveSeconds = sessions.length
     ? Math.round(sessions.reduce((total, session) => total + (session.active_duration_seconds ?? 0), 0) / sessions.length)
     : 0;
@@ -111,7 +140,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
       : `${averageActiveSeconds}s`
     : "—";
   const revenueByCurrency = new Map<string, number>();
-  for (const conversion of conversionResult.data ?? []) {
+  for (const conversion of conversions) {
     if (conversion.value !== null) {
       const currency = (conversion.currency || "EUR").trim();
       revenueByCurrency.set(currency, (revenueByCurrency.get(currency) ?? 0) + Number(conversion.value));
@@ -216,7 +245,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label="Sessions" value={sessionTotal} note="All-time recorded visits" />
           <Metric label="Avg. active time" value={averageActiveTime} note="Per session · last 14 days" />
           <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
-          <Metric label="Leads" value={leads.length} note="Saved business enquiries" />
+          <Metric label="Leads" value={leadTotal} note="All-time saved business enquiries" />
           <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
           <Metric label="Conversions / sessions" value={conversionRate} note="Recorded conversions divided by all-time sessions; not unique-converter rate" />
           <Metric label="Recorded revenue" value={revenueSummary} note="Recorded conversion values; currencies shown separately" />
