@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fetchShopifyAppPricingSubscription, mapShopifyPlan } from "@/lib/shopify/partner";
+import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     shop_domain: shop,
     subscription_gid: null,
     plan_key: planKey,
-    plan_handle: active?.items?.[0]?.handle || null,
+    plan_handle: active ? shopifyPlanHandle(active.items) : null,
     status: active ? "active" : "expired",
     billing_period: active?.billingPeriod || null,
     current_period_start: active?.currentBillingCycle?.startTime || null,
