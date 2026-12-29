@@ -43,20 +43,22 @@ export async function POST(request: NextRequest) {
   const metadata = (object.metadata || {}) as Record<string, string>;
   const tenantId = metadata.tenant_id || (object.client_reference_id as string | undefined) || "";
   const customerId = typeof object.customer === "string" ? object.customer : null;
-  const subscriptionId = typeof object.id === "string" && event.type.startsWith("customer.subscription.") ? object.id : (typeof object.subscription === "string" ? object.subscription : null);
+  const invoiceParent = object.parent as { subscription_details?: { subscription?: string } } | undefined;
+  const subscriptionId = typeof object.id === "string" && event.type.startsWith("customer.subscription.") ? object.id : (typeof object.subscription === "string" ? object.subscription : invoiceParent?.subscription_details?.subscription || null);
   const planKey = metadata.plan_key && ["starter","growth","scale"].includes(metadata.plan_key) ? metadata.plan_key : "starter";
 
   try {
     if (event.type === "checkout.session.completed" && tenantId) {
-      await admin.from("workspace_subscriptions").upsert({
+      const { error } = await admin.from("workspace_subscriptions").upsert({
         tenant_id: tenantId, plan_key: planKey, status: "active", billing_provider: "stripe",
         stripe_customer_id: customerId, stripe_subscription_id: subscriptionId, updated_at: new Date().toISOString()
       }, { onConflict: "tenant_id" });
+      if (error) throw error;
     } else if (event.type.startsWith("customer.subscription.") && tenantId) {
       const status = String(object.status || "incomplete");
       const safeStatus = ["trialing","active","past_due","canceled","incomplete","unpaid"].includes(status) ? status : "incomplete";
       const epoch = (value: unknown) => typeof value === "number" ? new Date(value * 1000).toISOString() : null;
-      await admin.from("workspace_subscriptions").upsert({
+      const { error } = await admin.from("workspace_subscriptions").upsert({
         tenant_id: tenantId, plan_key: planKey, status: safeStatus, billing_provider: "stripe",
         stripe_customer_id: customerId, stripe_subscription_id: subscriptionId,
         current_period_start: epoch(object.current_period_start),
@@ -64,12 +66,16 @@ export async function POST(request: NextRequest) {
         cancel_at_period_end: Boolean(object.cancel_at_period_end),
         updated_at: new Date().toISOString()
       }, { onConflict: "tenant_id" });
+      if (error) throw error;
     } else if (event.type === "invoice.payment_failed" && subscriptionId) {
-      await admin.from("workspace_subscriptions").update({ status: "past_due", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+      const { error } = await admin.from("workspace_subscriptions").update({ status: "past_due", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+      if (error) throw error;
     } else if (event.type === "invoice.paid" && subscriptionId) {
-      await admin.from("workspace_subscriptions").update({ status: "active", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+      const { error } = await admin.from("workspace_subscriptions").update({ status: "active", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+      if (error) throw error;
     }
-    await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_id", event.id);
+    const { error: processedError } = await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_id", event.id);
+    if (processedError) throw processedError;
     return NextResponse.json({ received: true });
   } catch {
     return NextResponse.json({ error: "Stripe event processing failed; delivery may be retried." }, { status: 500 });
