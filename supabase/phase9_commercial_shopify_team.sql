@@ -95,19 +95,19 @@ drop policy if exists "members read workspace usage" on public.workspace_usage_m
 create policy "members read workspace usage" on public.workspace_usage_monthly for select to authenticated using (public.is_tenant_member(tenant_id));
 drop policy if exists "members read shopify orders" on public.shopify_orders;
 create policy "members read shopify orders" on public.shopify_orders for select to authenticated using (public.is_tenant_member(tenant_id));
-drop policy if exists "workspace admins read invitations" on public.workspace_invitations;
-create policy "workspace admins read invitations" on public.workspace_invitations for select to authenticated using (public.is_workspace_admin(tenant_id));
-grant select on public.workspace_subscriptions, public.workspace_usage_monthly, public.shopify_orders, public.workspace_invitations to authenticated;
-revoke all on public.shopify_installations, public.shopify_webhook_events, public.stripe_webhook_events from public, anon, authenticated;
 create or replace function public.is_workspace_admin(check_tenant uuid)
-returns boolean language sql stable security definer set search_path = pg_catalog, public as $$
+returns boolean language sql stable security invoker set search_path = pg_catalog, public as $
   select auth.uid() is not null and exists (
     select 1 from public.tenant_members tm where tm.tenant_id = check_tenant
       and tm.user_id = auth.uid() and tm.role in ('owner','admin')
   );
-$$;
+$;
 revoke all on function public.is_workspace_admin(uuid) from public, anon;
 grant execute on function public.is_workspace_admin(uuid) to authenticated;
+drop policy if exists "workspace admins read invitations" on public.workspace_invitations;
+create policy "workspace admins read invitations" on public.workspace_invitations for select to authenticated using (public.is_workspace_admin(tenant_id));
+grant select on public.workspace_subscriptions, public.workspace_usage_monthly, public.shopify_orders, public.workspace_invitations to authenticated;
+revoke all on public.shopify_installations, public.shopify_webhook_events, public.stripe_webhook_events from public, anon, authenticated;
 drop policy if exists "workspace admins update non-owner members" on public.tenant_members;
 create policy "workspace admins update non-owner members" on public.tenant_members for update to authenticated
 using (role <> 'owner' and public.is_workspace_admin(tenant_id))
@@ -137,3 +137,44 @@ begin new.updated_at:=now(); return new; end; $$;
 drop trigger if exists workspace_subscriptions_touch_updated_at on public.workspace_subscriptions;
 create trigger workspace_subscriptions_touch_updated_at before update on public.workspace_subscriptions
 for each row execute function public.touch_workspace_subscription_updated_at();
+
+-- Ensure every existing and future workspace has a free plan row.
+create or replace function public.ensure_workspace_free_subscription()
+returns trigger language plpgsql security definer set search_path = pg_catalog, public as $$
+begin
+  insert into public.workspace_subscriptions(tenant_id,plan_key,status)
+  values (new.id,'free','active') on conflict (tenant_id) do nothing;
+  return new;
+end; $$;
+revoke all on function public.ensure_workspace_free_subscription() from public, anon, authenticated;
+drop trigger if exists tenants_create_free_subscription on public.tenants;
+create trigger tenants_create_free_subscription after insert on public.tenants
+for each row execute function public.ensure_workspace_free_subscription();
+insert into public.workspace_subscriptions(tenant_id,plan_key,status)
+select id,'free','active' from public.tenants on conflict (tenant_id) do nothing;
+
+create or replace function public.consume_workspace_usage(p_tenant_id uuid,p_metric_key text,p_quantity bigint default 1)
+returns boolean language plpgsql security definer set search_path = pg_catalog, public as $$
+declare v_plan text; v_status text; v_limit bigint; v_period date := date_trunc('month',now())::date; v_accepted boolean;
+begin
+  if p_quantity < 1 or p_quantity > 10000000 then raise exception 'Invalid usage quantity'; end if;
+  if p_metric_key not in ('tracked_sessions','tracked_events','leads','ai_reports','shopify_orders_synced') then raise exception 'Invalid usage metric'; end if;
+  select plan_key,status into v_plan,v_status from public.workspace_subscriptions where tenant_id=p_tenant_id;
+  v_plan:=coalesce(v_plan,'free');
+  if coalesce(v_status,'active') not in ('active','trialing') then v_plan:='free'; end if;
+  v_limit:=case v_plan
+    when 'starter' then case p_metric_key when 'tracked_sessions' then 10000 when 'tracked_events' then 100000 when 'leads' then 1000 when 'ai_reports' then 100 when 'shopify_orders_synced' then 1000 else 0 end
+    when 'growth' then case p_metric_key when 'tracked_sessions' then 100000 when 'tracked_events' then 1000000 when 'leads' then 10000 when 'ai_reports' then 500 when 'shopify_orders_synced' then 10000 else 0 end
+    when 'scale' then case p_metric_key when 'tracked_sessions' then 1000000 when 'tracked_events' then 10000000 when 'leads' then 100000 when 'ai_reports' then 5000 when 'shopify_orders_synced' then 100000 else 0 end
+    else case p_metric_key when 'tracked_sessions' then 1000 when 'tracked_events' then 10000 when 'leads' then 100 when 'ai_reports' then 10 when 'shopify_orders_synced' then 0 else 0 end
+  end;
+  insert into public.workspace_usage_monthly(tenant_id,period_start,metric_key,quantity)
+  values (p_tenant_id,v_period,p_metric_key,p_quantity)
+  on conflict (tenant_id,period_start,metric_key) do update
+    set quantity=public.workspace_usage_monthly.quantity+excluded.quantity,updated_at=now()
+    where public.workspace_usage_monthly.quantity+excluded.quantity<=v_limit
+  returning true into v_accepted;
+  return coalesce(v_accepted,false);
+end; $$;
+revoke all on function public.consume_workspace_usage(uuid,text,bigint) from public, anon, authenticated;
+grant execute on function public.consume_workspace_usage(uuid,text,bigint) to service_role;
