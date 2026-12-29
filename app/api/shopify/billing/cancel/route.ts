@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readLimitedBody } from "@/lib/read-limited-body";
 
 export const runtime = "nodejs";
 
@@ -8,8 +9,20 @@ export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const bodyRead = await readLimitedBody(request, 4_000);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      { error: bodyRead.reason === "too_large" ? "Request body is too large." : "Request body could not be read." },
+      { status: bodyRead.reason === "too_large" ? 413 : 400 }
+    );
+  }
   let body: { workspaceId?: unknown; shopDomain?: unknown };
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON." }, { status: 400 }); }
+  try {
+    body = JSON.parse(bodyRead.body) as { workspaceId?: unknown; shopDomain?: unknown };
+    if (!body || Array.isArray(body) || typeof body !== "object") throw new Error("Invalid body");
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+  }
   const tenantId = typeof body.workspaceId === "string" ? body.workspaceId : "";
   const shop = typeof body.shopDomain === "string" ? body.shopDomain.toLowerCase() : "";
   if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop)) {
@@ -43,7 +56,12 @@ export async function POST(request: NextRequest) {
     signal: AbortSignal.timeout(15000)
   }).catch(() => null);
   if (!response?.ok) return NextResponse.json({ error: "Shopify Partner API cancellation request failed." }, { status: 502 });
-  const result = await response.json() as { data?: { appSubscriptionCancel?: { appSubscription?: { cancelledAt?: string | null; cancelAtEndOfCycle?: boolean }; userErrors?: Array<{ message: string }> } }; errors?: unknown[] };
+  let result: { data?: { appSubscriptionCancel?: { appSubscription?: { cancelledAt?: string | null; cancelAtEndOfCycle?: boolean }; userErrors?: Array<{ message: string }> } }; errors?: unknown[] };
+  try {
+    result = await response.json() as typeof result;
+  } catch {
+    return NextResponse.json({ error: "Shopify returned an unreadable cancellation response." }, { status: 502 });
+  }
   const mutation = result.data?.appSubscriptionCancel;
   if (result.errors?.length || mutation?.userErrors?.length || !mutation?.appSubscription) {
     return NextResponse.json({ error: mutation?.userErrors?.map((e) => e.message).join("; ") || "Shopify returned no cancellation result." }, { status: 502 });
