@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
   }
   const tenantId = typeof body.workspaceId === "string" ? body.workspaceId : "";
   const plan = typeof body.plan === "string" ? body.plan : "";
-  if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !["starter","growth","scale"].includes(plan)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId) || !["starter","growth","scale"].includes(plan)) {
     return NextResponse.json({ error: "Choose a valid workspace and plan." }, { status: 400 });
   }
   const { data: member } = await supabase.from("tenant_members").select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
@@ -69,7 +69,12 @@ export async function POST(request: NextRequest) {
     signal: AbortSignal.timeout(15000)
   }).catch(() => null);
   if (!response?.ok) return NextResponse.json({ error: "Stripe could not create a checkout session. Verify the configured price and account." }, { status: 502 });
-  const session = await response.json() as { url?: string };
+  let session: { url?: string };
+  try {
+    session = await response.json() as { url?: string };
+  } catch {
+    return NextResponse.json({ error: "Stripe returned an unreadable checkout response." }, { status: 502 });
+  }
   if (!session.url) return NextResponse.json({ error: "Stripe returned no checkout URL." }, { status: 502 });
   let checkoutUrl: URL;
   try { checkoutUrl = new URL(session.url); } catch { return NextResponse.json({ error: "Stripe returned an invalid checkout URL." }, { status: 502 }); }
