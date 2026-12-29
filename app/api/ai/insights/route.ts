@@ -47,7 +47,8 @@ export async function POST(request: NextRequest) {
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("started_at", since),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("occurred_at", since),
     supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("created_at", since).neq("status", "deleted"),
-    supabase.from("conversions").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("converted_at", since)
+    supabase.from("conversions").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("converted_at", since),
+    supabase.from("shopify_orders").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId)
   ]) as CountResult[];
 
   const queryError = countQueries.find((result) => result.error)?.error;
@@ -60,7 +61,8 @@ export async function POST(request: NextRequest) {
     sessions: countQueries[0].count ?? 0,
     events: countQueries[1].count ?? 0,
     leads: countQueries[2].count ?? 0,
-    conversions: countQueries[3].count ?? 0
+    conversions: countQueries[3].count ?? 0,
+    shopifyOrders: countQueries[4].count ?? 0
   };
 
   const apiKey = process.env.OPENAI_API_KEY;
