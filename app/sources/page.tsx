@@ -143,7 +143,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <p className="notice success">Tracking {params.updated}.</p>
         )}
 
-        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Store-specific order/uninstall webhooks: {params.webhooks === "registered" ? "registered" : "pending; check the store webhook subscriptions"}. App-level order, uninstall and privacy webhooks: {shopifyWebhooksConfigured ? "marked configured by the operator; verify the deployed app version in Shopify Dev Dashboard" : "not yet confirmed; deploy the app configuration and verify all topics in Shopify Dev Dashboard"}.</p>}
+        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Webhook status: {shopifyWebhooksConfigured ? "marked configured by the operator; verify the deployed app version in Shopify Dev Dashboard" : "pending; deploy the app configuration and verify order, uninstall and privacy topics in Shopify Dev Dashboard"}.</p>}
         {params.shopify_billing === "active" && <p className="notice success">Shopify subscription is active.</p>}
         {params.shopify_billing === "not_active" && <p className="notice">Shopify did not activate the selected subscription.</p>}
         <section className="setup-card" id="shopify-connect">
