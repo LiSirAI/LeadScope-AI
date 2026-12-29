@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getTrustedClientIp } from "@/lib/request-ip";
 
 export const runtime = "nodejs";
 
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const rateLimitSecret = process.env.LEADSCOPE_RATE_LIMIT_SECRET;
-  const remoteIp = request.headers.get("x-nf-client-connection-ip");
+  const remoteIp = getTrustedClientIp(request);
   if (!supabaseUrl || !serviceRoleKey || !rateLimitSecret || rateLimitSecret.length < 32 || !remoteIp) {
     return NextResponse.json({ error: "Tracking security is not configured" }, { status: 503, headers });
   }
