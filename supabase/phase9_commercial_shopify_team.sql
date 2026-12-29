@@ -168,6 +168,7 @@ begin
     when 'scale' then case p_metric_key when 'tracked_sessions' then 1000000 when 'tracked_events' then 10000000 when 'leads' then 100000 when 'ai_reports' then 5000 when 'shopify_orders_synced' then 100000 else 0 end
     else case p_metric_key when 'tracked_sessions' then 1000 when 'tracked_events' then 10000 when 'leads' then 100 when 'ai_reports' then 10 when 'shopify_orders_synced' then 0 else 0 end
   end;
+  if v_limit < p_quantity then return false; end if;
   insert into public.workspace_usage_monthly(tenant_id,period_start,metric_key,quantity)
   values (p_tenant_id,v_period,p_metric_key,p_quantity)
   on conflict (tenant_id,period_start,metric_key) do update
