@@ -147,6 +147,12 @@ export async function createLead(formData: FormData) {
   if (!["owner", "admin", "sales"].includes(member.role)) redirect("/leads?error=Your%20workspace%20role%20is%20read-only%20for%20CRM%20changes");
   const { data: store } = await supabase.from("stores").select("id").eq("id", storeId).eq("tenant_id", tenantId).maybeSingle();
   if (!store) redirect("/leads?error=Invalid%20website%20source");
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/leads?error=Lead%20quota%20service%20is%20not%20configured");
+  const admin = createAdminClient();
+  const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
+    p_tenant_id: tenantId, p_metric_key: "leads", p_quantity: 1
+  });
+  if (quotaError || !quotaAllowed) redirect("/leads?error=" + encodeURIComponent(quotaError ? "Lead quota could not be checked" : "Monthly lead limit reached. Upgrade your plan to add more leads"));
   const { error } = await supabase.from("leads").insert({
     tenant_id: tenantId, store_id: storeId, full_name: name || null,
     email: email || null, phone: phone || null, message: message || null,
