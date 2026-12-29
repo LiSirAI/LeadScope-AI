@@ -68,7 +68,7 @@ Shopify store connection, OAuth, order sync and webhook processing are implement
 
 ## Shopify App Store billing
 
-The Sources page also provides Shopify-native recurring subscriptions using `appSubscriptionCreate`, the merchant approval confirmation URL, and `APP_SUBSCRIPTIONS_UPDATE` webhook reconciliation. Configure the three monthly plan amounts and keep `SHOPIFY_BILLING_TEST` enabled while testing. Shopify-native subscription state is stored per connected shop and is used by the Shopify order-sync quota. This still requires a real development-store approval, cancellation, plan-change, and webhook test.
+For a new public app, configure **Shopify App Pricing** in the Partner Dashboard listing; Shopify hosts the plan selection page and handles charges. The Sources page redirects merchants to that hosted plan page. LeadScope checks the canonical active plan through the Partner API `activeSubscription` query and uses `appSubscriptionCancel` for deferred cancellation. Create a Partner API client with Manage apps and View financials permissions, then configure the Partner ID, app GID, client token and exact plan handles above. The Partner API active-subscription query works only for public apps, so a live status test requires the app to be set up as a public app and the plans configured in Partner Dashboard. Do not use the legacy Admin API `appSubscriptionCreate` flow for a new public listing. Shopify-native subscription state is stored per connected shop and is used by the Shopify order-sync quota.
 
 ## Stripe billing
 
