@@ -60,8 +60,9 @@ test("rejects expired tokens and tokens that are not yet valid", () => {
   assert.equal(verifyShopifyIdToken(sign({ ...baseClaims, nbf: now + 1 }), secret, clientId, now), null);
 });
 
-test("rejects a future-issued token outside the permitted clock skew", () => {
+test("rejects a future-issued token and malformed issued-at claim", () => {
   assert.equal(verifyShopifyIdToken(sign({ ...baseClaims, iat: now + 61 }), secret, clientId, now), null);
+  assert.equal(verifyShopifyIdToken(sign({ ...baseClaims, iat: "not-a-number" }), secret, clientId, now), null);
 });
 
 test("rejects mismatched issuer and destination", () => {
