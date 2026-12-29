@@ -290,6 +290,8 @@ export async function inviteWorkspaceMember(formData: FormData) {
 
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
   const admin = createAdminClient();
   const { error: saveError } = await admin.from("workspace_invitations").upsert({
     tenant_id: tenantId, email, role, invited_by: user.id, status: "pending",
