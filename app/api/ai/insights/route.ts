@@ -145,9 +145,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "The AI provider rejected the request. Check the server-side AI configuration." }, { status: 502 });
   }
 
-  const result = await providerResponse.json() as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
+  let result: { choices?: Array<{ message?: { content?: string } }> };
+  try {
+    result = await providerResponse.json() as { choices?: Array<{ message?: { content?: string } }> };
+  } catch {
+    return NextResponse.json({ error: "The AI provider returned an unreadable response." }, { status: 502 });
+  }
   const insight = result.choices?.[0]?.message?.content?.trim();
   if (!insight) {
     return NextResponse.json({ error: "The AI provider returned an empty analysis." }, { status: 502 });
