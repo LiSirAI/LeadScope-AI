@@ -1,0 +1,27 @@
+# LeadScope AI - Shopify developer preview configuration
+# This file configures the existing standalone OAuth preview.
+# It is not the final public App Store embedded-app configuration.
+
+name = "LeadScope AI"
+client_id = "9a5b92c766d9e592e6654389f3267c52"
+application_url = "https://leadscope-ai.136515088.workers.dev"
+embedded = false
+
+[access_scopes]
+scopes = "read_orders"
+use_legacy_install_flow = true
+
+[auth]
+redirect_urls = [
+  "https://leadscope-ai.136515088.workers.dev/api/shopify/callback"
+]
+
+[webhooks]
+api_version = "2026-10"
+
+[[webhooks.subscriptions]]
+compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+uri = "/api/shopify/webhooks"
+
+[build]
+automatically_update_urls_on_dev = false
