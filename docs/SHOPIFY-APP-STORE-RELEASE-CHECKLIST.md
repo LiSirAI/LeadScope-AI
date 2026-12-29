@@ -9,7 +9,7 @@
 - Webhook delivery deduplication and retry handling for failed deliveries.
 - App uninstall and shop redaction cleanup.
 - Customer data request/redaction handlers; LeadScope does not persist Shopify customer PII.
-- Shopify-native recurring app subscriptions using `appSubscriptionCreate`, merchant approval redirect, subscription status reconciliation and cancellation.
+- Shopify App Pricing hosted plan selection redirect, canonical Partner API `activeSubscription` status checks, and Partner API deferred cancellation.
 - Per-store Shopify subscription plan quotas.
 
 ## Still required before public App Store submission
