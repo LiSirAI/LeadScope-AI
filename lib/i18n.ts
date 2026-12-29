@@ -5,7 +5,7 @@ const dictionaries: Record<Locale, Record<string,string>> = {
   en: {
     dashboard:"Dashboard", analytics:"Analytics", leads:"Leads & CRM", sources:"Website sources", privacy:"Privacy", team:"Team", billing:"Billing", signOut:"Sign out",
     language:"Language", dashboardTitle:"Your workspaces", setupWorkspace:"Set up your workspace", analyticsTitle:"Analytics overview", leadsTitle:"Leads & CRM", sourcesTitle:"Website sources", privacyTitle:"Privacy & data controls", teamTitle:"Team management", billingTitle:"Billing & usage",
-    generateAI:"Generate AI insights", createWorkspace:"Create workspace", inviteMember:"Invite a team member", connectShopify:"Connect a Shopify store", usageThisMonth:"Usage this month", currentPlan:"Current plan", monthlyLimits:"Monthly plan limits",
+    generateAI:"Generate AI insights", createWorkspace:"Create workspace", inviteMember:"Invite a team member", connectShopify:"Connect a Shopify store", usageThisMonth:"Usage this month", currentPlan:"Current plan", choosePlan:"Choose a plan", monthlyLimits:"Monthly plan limits",
     welcome:"Welcome back", signIn:"Sign in to LeadScope AI", email:"Email address", password:"Password", createAccount:"Create an account",
     basedOnRealData:"Based on real workspace metrics", reportLanguage:"Report language",
     trafficTrend:"Traffic trend", performanceSignals:"Performance signals", recentActivity:"Recent activity", connectedWebsites:"Connected websites", workspace:"Workspace", viewWorkspace:"View workspace",
@@ -16,7 +16,7 @@ const dictionaries: Record<Locale, Record<string,string>> = {
   de: {
     dashboard:"Dashboard", analytics:"Analysen", leads:"Leads & CRM", sources:"Website-Quellen", privacy:"Datenschutz", team:"Team", billing:"Abrechnung", signOut:"Abmelden",
     language:"Sprache", dashboardTitle:"Ihre Arbeitsbereiche", setupWorkspace:"Arbeitsbereich einrichten", analyticsTitle:"Analyseübersicht", leadsTitle:"Leads & CRM", sourcesTitle:"Website-Quellen", privacyTitle:"Datenschutz und Datenkontrollen", teamTitle:"Teamverwaltung", billingTitle:"Abrechnung und Nutzung",
-    generateAI:"KI-Einblicke erstellen", createWorkspace:"Arbeitsbereich erstellen", inviteMember:"Teammitglied einladen", connectShopify:"Shopify-Shop verbinden", usageThisMonth:"Nutzung in diesem Monat", currentPlan:"Aktueller Tarif", monthlyLimits:"Monatliche Tariflimits",
+    generateAI:"KI-Einblicke erstellen", createWorkspace:"Arbeitsbereich erstellen", inviteMember:"Teammitglied einladen", connectShopify:"Shopify-Shop verbinden", usageThisMonth:"Nutzung in diesem Monat", currentPlan:"Aktueller Tarif", choosePlan:"Tarif auswählen", monthlyLimits:"Monatliche Tariflimits",
     welcome:"Willkommen zurück", signIn:"Bei LeadScope AI anmelden", email:"E-Mail-Adresse", password:"Passwort", createAccount:"Konto erstellen",
     basedOnRealData:"Basierend auf echten Arbeitsbereichsdaten", reportLanguage:"Berichtssprache",
     trafficTrend:"Traffic-Trend", performanceSignals:"Leistungssignale", recentActivity:"Letzte Aktivitäten", connectedWebsites:"Verbundene Websites", workspace:"Arbeitsbereich", viewWorkspace:"Arbeitsbereich anzeigen",
@@ -27,7 +27,7 @@ const dictionaries: Record<Locale, Record<string,string>> = {
   zh: {
     dashboard:"控制台", analytics:"数据分析", leads:"线索与客户管理", sources:"网站数据源", privacy:"隐私管理", team:"团队管理", billing:"订阅与用量", signOut:"退出登录",
     language:"语言", dashboardTitle:"你的工作空间", setupWorkspace:"创建工作空间", analyticsTitle:"数据分析总览", leadsTitle:"线索与客户管理", sourcesTitle:"网站数据源", privacyTitle:"隐私与数据控制", teamTitle:"团队管理", billingTitle:"订阅与用量",
-    generateAI:"生成 AI 洞察", createWorkspace:"创建工作空间", inviteMember:"邀请团队成员", connectShopify:"连接 Shopify 商店", usageThisMonth:"本月用量", currentPlan:"当前套餐", monthlyLimits:"套餐月度额度",
+    generateAI:"生成 AI 洞察", createWorkspace:"创建工作空间", inviteMember:"邀请团队成员", connectShopify:"连接 Shopify 商店", usageThisMonth:"本月用量", currentPlan:"当前套餐", choosePlan:"选择套餐", monthlyLimits:"套餐月度额度",
     welcome:"欢迎回来", signIn:"登录 LeadScope AI", email:"邮箱地址", password:"密码", createAccount:"创建账户",
     basedOnRealData:"基于工作空间真实数据", reportLanguage:"报告语言",
     trafficTrend:"流量趋势", performanceSignals:"表现信号", recentActivity:"最近活动", connectedWebsites:"已连接的网站", workspace:"工作空间", viewWorkspace:"查看工作空间",
