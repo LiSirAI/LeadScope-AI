@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const { data: installation } = await admin.from("shopify_installations")
-      .select("id,tenant_id,encrypted_access_token,api_version")
+      .select("id,tenant_id,encrypted_access_token,api_version,shopify_shop_gid")
       .eq("shop_domain", shop).eq("status", "active").maybeSingle();
 
     if (topic === "app/uninstalled") {
