@@ -29,6 +29,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const members = (memberRows ?? []) as Member[];
   const invitations = (invitationRows ?? []) as Invitation[];
   const admin = canManage ? createAdminClient() : null;
+  const inviteUrl = params.invite && params.invite.startsWith((process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\\/$/, "") + "/team/accept?token=") ? params.invite : null;
   let emailById: Record<string,string> = {};
   if (admin) {
     const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
@@ -39,12 +40,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     <section className="content">
       <p className="eyebrow">WORKSPACE ACCESS</p><h1>Team management</h1>
       <p className="muted">Invite colleagues and assign the least-privilege role they need. Workspace owners cannot be removed or demoted from this screen.</p>
-      <label className="workspace-picker">Workspace<select defaultValue={tenantId} onChange={(event) => { window.location.href = `/team?workspace=${event.target.value}`; }}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
+      <div className="workspace-picker"><strong>Workspace:</strong> {tenants.map((tenant) => <Link key={tenant.id} href={`/team?workspace=${tenant.id}`} className={tenant.id === tenantId ? "action-link" : "muted"}>{tenant.name}</Link>)}</div>
       {params.error && <p className="notice error">{params.error}</p>}
       {params.accepted && <p className="notice success">Invitation accepted. You now have workspace access.</p>}
       {params.updated && <p className="notice success">Member role updated.</p>}
       {params.removed && <p className="notice success">Member removed.</p>}
-      {params.invite && <div className="notice success"><strong>Invitation link created.</strong><p>Share this secure, one-time link with the invited person. It expires in seven days.</p><a href={params.invite}>{params.invite}</a><p className="fineprint">{params.invite_status === "email_sent" ? "Supabase also sent an account invitation email." : "If this email already has an account, share the link directly with that person."}</p></div>}
+      {inviteUrl && <div className="notice success"><strong>Invitation link created.</strong><p>Share this secure, one-time link with the invited person. It expires in seven days.</p><a href={inviteUrl}>{inviteUrl}</a><p className="fineprint">{params.invite_status === "email_sent" ? "Supabase also sent an account invitation email." : "If this email already has an account, share the link directly with that person."}</p></div>}
       <section className="setup-card"><div className="section-heading"><h2>Members</h2><span className="count-pill">{members.length} members</span></div>
         <div className="lead-list">{members.map((member) => <article className="lead-card" key={member.user_id}><div className="section-heading"><div><strong>{emailById[member.user_id] || member.user_id.slice(0,8)+"…"}</strong><p className="fineprint">{member.user_id}</p></div><span className="status-pill">{member.role}</span></div>
           {canManage && member.role !== "owner" && <div className="team-actions"><form action={updateWorkspaceMemberRole}><input type="hidden" name="tenant_id" value={tenantId}/><input type="hidden" name="user_id" value={member.user_id}/><select name="role" defaultValue={member.role}><option value="admin">Admin</option><option value="analyst">Analyst</option><option value="sales">Sales</option></select><button className="ghost-button">Save role</button></form><form action={removeWorkspaceMember}><input type="hidden" name="tenant_id" value={tenantId}/><input type="hidden" name="user_id" value={member.user_id}/><button className="ghost-button" type="submit">Remove</button></form></div>}
