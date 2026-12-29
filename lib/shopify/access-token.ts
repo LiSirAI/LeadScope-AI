@@ -112,7 +112,8 @@ export async function getShopifyAccessToken(
       error?: string;
     } | null;
 
-    if (!response.ok || !payload?.access_token || !payload.refresh_token ||
+    if (!response.ok || typeof payload?.access_token !== "string" || !payload.access_token ||
+        typeof payload.refresh_token !== "string" || !payload.refresh_token ||
         typeof payload.expires_in !== "number" || !Number.isFinite(payload.expires_in) || payload.expires_in <= 0 ||
         typeof payload.refresh_token_expires_in !== "number" || !Number.isFinite(payload.refresh_token_expires_in) || payload.refresh_token_expires_in <= 0) {
       if (payload?.error === "invalid_grant") {
