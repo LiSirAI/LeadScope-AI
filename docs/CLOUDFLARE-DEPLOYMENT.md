@@ -50,7 +50,21 @@ Public/runtime text variables:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `NEXT_PUBLIC_SITE_URL`
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
 - `OPENAI_MODEL` (optional; defaults to `gpt-4.1-mini`)
+- `SHOPIFY_API_KEY` (Shopify app client ID)
+- `SHOPIFY_API_VERSION` (optional; defaults to `2026-01`)
+- `SHOPIFY_SCOPES` (optional; defaults to `read_orders`)
+- `SHOPIFY_PARTNER_API_VERSION` (optional; defaults to `2026-10`)
+- `SHOPIFY_PARTNER_ID`
+- `SHOPIFY_APP_GID`
+- `SHOPIFY_APP_HANDLE`
+- `SHOPIFY_PLAN_HANDLE_STARTER`
+- `SHOPIFY_PLAN_HANDLE_GROWTH`
+- `SHOPIFY_PLAN_HANDLE_SCALE`
+- `STRIPE_PRICE_STARTER`
+- `STRIPE_PRICE_GROWTH`
+- `STRIPE_PRICE_SCALE`
 
 Secrets (use Secret type):
 - `SUPABASE_SERVICE_ROLE_KEY`
@@ -59,16 +73,9 @@ Secrets (use Secret type):
 - `OPENAI_API_KEY`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `STRIPE_PRICE_STARTER`
-- `STRIPE_PRICE_GROWTH`
-- `STRIPE_PRICE_SCALE`
-- `SHOPIFY_API_KEY`
 - `SHOPIFY_API_SECRET`
 - `SHOPIFY_TOKEN_ENCRYPTION_KEY`
-- `SHOPIFY_PARTNER_ID`
-- `SHOPIFY_APP_GID`
 - `SHOPIFY_PARTNER_API_TOKEN`
-- `SHOPIFY_APP_HANDLE`
 
 Some values are optional until their feature is enabled. Never put secrets in GitHub source files, `.env.example`, `wrangler.jsonc`, screenshots, or chat messages. Do not reuse the example placeholders.
 
