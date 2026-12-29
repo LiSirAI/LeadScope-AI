@@ -111,3 +111,4 @@ jobs:
           check_unauthorized POST /api/ai/marketing-content
           check_unauthorized POST /api/shopify/sync
           check_unauthorized POST /api/shopify/billing/subscribe
+          check_unauthorized POST /api/cron/shopify-token-maintenance
