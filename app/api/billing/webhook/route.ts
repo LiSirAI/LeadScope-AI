@@ -23,7 +23,13 @@ export async function POST(request: NextRequest) {
   }
   let event: StripeEvent;
   try { event = JSON.parse(raw) as StripeEvent; } catch { return NextResponse.json({ error: "Invalid event JSON." }, { status: 400 }); }
-  if (!event.id || !event.type || !event.data?.object) return NextResponse.json({ error: "Invalid Stripe event." }, { status: 400 });
+  if (
+    typeof event.id !== "string" || !event.id ||
+    typeof event.type !== "string" || !event.type ||
+    !event.data || typeof event.data !== "object" ||
+    !event.data.object || typeof event.data.object !== "object" ||
+    Array.isArray(event.data.object)
+  ) return NextResponse.json({ error: "Invalid Stripe event." }, { status: 400 });
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Billing storage is not configured." }, { status: 500 });
   const admin = createAdminClient();
@@ -71,10 +77,11 @@ export async function POST(request: NextRequest) {
       }, { onConflict: "tenant_id" });
       if (error) throw error;
     } else if (event.type === "invoice.payment_failed" && subscriptionId) {
-      const { error } = await admin.from("workspace_subscriptions").update({ status: "past_due", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
-      if (error) throw error;
-    } else if (event.type === "invoice.paid" && subscriptionId) {
-      const { error } = await admin.from("workspace_subscriptions").update({ status: "active", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
+      // A late invoice failure must not resurrect a subscription already cancelled.
+      const { error } = await admin.from("workspace_subscriptions")
+        .update({ status: "past_due", updated_at: new Date().toISOString() })
+        .eq("stripe_subscription_id", subscriptionId)
+        .neq("status", "canceled");
       if (error) throw error;
     }
     const { error: processedError } = await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString(), processing_started_at: null }).eq("event_id", event.id);
