@@ -65,6 +65,19 @@ export async function POST(request: NextRequest) {
   if (usageError) return NextResponse.json({ error: "AI usage quota could not be verified." }, { status: 503 });
   if (!usageAllowed) return NextResponse.json({ error: "The workspace monthly AI quota has been reached. Upgrade the plan to continue." }, { status: 429 });
 
+  // Refund the reserved monthly quota when the provider fails, so transient
+  // upstream errors do not permanently consume a merchant's allowance.
+  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
+  const refundUsage = async () => {
+    const { data, error } = await admin.rpc("refund_workspace_usage", {
+      p_tenant_id: workspaceId,
+      p_metric_key: "ai_reports",
+      p_period_start: usagePeriodStart,
+      p_quantity: 1
+    });
+    return !error && data === true;
+  };
+
   const languageName = language === "de" ? "German" : language === "zh" ? "Simplified Chinese" : "English";
   const format = {
     product: "Write a conversion-focused product page description with a short headline, benefit-led paragraphs and concise feature bullets.",
@@ -101,18 +114,38 @@ export async function POST(request: NextRequest) {
       cache: "no-store"
     });
   } catch {
-    return NextResponse.json({ error: "The AI provider could not be reached. Please try again later." }, { status: 502 });
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider could not be reached. Please try again later.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
   }
-  if (!response.ok) return NextResponse.json({ error: "The AI provider rejected the request. Check server-side AI configuration." }, { status: 502 });
+  if (!response.ok) {
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider rejected the request. Check server-side AI configuration.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
+  }
 
   let result: { choices?: Array<{ message?: { content?: string } }> };
   try {
     result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   } catch {
-    return NextResponse.json({ error: "The AI provider returned an unreadable response." }, { status: 502 });
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider returned an unreadable response.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
   }
   const content = result.choices?.[0]?.message?.content?.trim();
-  if (!content) return NextResponse.json({ error: "The AI provider returned empty content." }, { status: 502 });
+  if (!content) {
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider returned empty content.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
+  }
 
   return NextResponse.json({ content, generatedAt: new Date().toISOString(), type, language }, {
     headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
