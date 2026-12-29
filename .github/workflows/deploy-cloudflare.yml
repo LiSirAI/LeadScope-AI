@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           curl -fL --retry 3 --retry-delay 2 \
-            https://api.github.com/repos/LiSirAI/LeadScope-AI/tarball/main \
+            https://api.github.com/repos/LiSirAI/LeadScope-AI/tarball/$GITHUB_SHA \
             -o /tmp/leadscope-source.tar.gz
           tar -xzf /tmp/leadscope-source.tar.gz --strip-components=1
       - name: Set up Node.js
