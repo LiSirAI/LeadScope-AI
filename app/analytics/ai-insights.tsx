@@ -48,7 +48,7 @@ const copy = {
   }
 } satisfies Record<Language, Record<string, string>>;
 
-export default function AiInsights({ workspaceId, initialLocale = "en" }: { workspaceId: string; initialLocale?: Language }) {
+export default function AiInsights({ workspaceId, initialLocale = "en", configured }: { workspaceId: string; initialLocale?: Language; configured: boolean }) {
   const [language, setLanguage] = useState<Language>(initialLocale);
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
@@ -87,10 +87,11 @@ export default function AiInsights({ workspaceId, initialLocale = "en" }: { work
           <option value="de">Deutsch</option>
           <option value="zh">简体中文</option>
         </select>
-        <button className="primary" type="button" onClick={generate} disabled={loading}>
+        <button className="primary" type="button" onClick={generate} disabled={loading || !configured}>
           {loading ? labels.loading : labels.generate}
         </button>
       </div>
+      {!configured && <p className="notice">{labels.notConfigured}</p>}
       {result?.metrics && <p className="fineprint">{labels.window}: {result.metrics.period} · {result.metrics.sessions} sessions · {result.metrics.events} events · {result.metrics.leads} leads · {result.metrics.conversions} conversions · {result.metrics.shopifyOrders ?? 0} Shopify orders</p>}
       {result?.error && <p className={result.code === "AI_NOT_CONFIGURED" ? "notice" : "notice error"}>{result.code === "AI_NOT_CONFIGURED" ? labels.notConfigured : result.error}</p>}
       {result?.insight && <article className="signal-card"><p className="fineprint">Model: {result.model} · Generated: {result.generatedAt ? new Date(result.generatedAt).toLocaleString() : "just now"}</p><div className="ai-insight-text">{result.insight}</div></article>}
