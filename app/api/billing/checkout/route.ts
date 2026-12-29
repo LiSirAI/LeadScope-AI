@@ -58,5 +58,8 @@ export async function POST(request: NextRequest) {
   if (!response?.ok) return NextResponse.json({ error: "Stripe could not create a checkout session. Verify the configured price and account." }, { status: 502 });
   const session = await response.json() as { url?: string };
   if (!session.url) return NextResponse.json({ error: "Stripe returned no checkout URL." }, { status: 502 });
-  return NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "no-store" } });
+  let checkoutUrl: URL;
+  try { checkoutUrl = new URL(session.url); } catch { return NextResponse.json({ error: "Stripe returned an invalid checkout URL." }, { status: 502 }); }
+  if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.stripe.com") return NextResponse.json({ error: "Stripe returned an untrusted checkout URL." }, { status: 502 });
+  return NextResponse.json({ url: checkoutUrl.toString() }, { headers: { "Cache-Control": "no-store" } });
 }
