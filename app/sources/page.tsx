@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
 import SourceSetupTools from "@/app/sources/source-tools";
 import ShopifySync from "@/app/sources/shopify-sync";
+import ShopifyBillingActions from "@/app/sources/shopify-billing";
 import { getLocale, translate } from "@/lib/i18n";
 
 type Membership = { tenant_id: string; role: string };
@@ -45,7 +46,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
   let stores: WebsiteStore[] = [];
   let tenantError: string | null = null;
   let storeError: string | null = null;
-  let shopifyConnections: Array<{ shop_domain: string; tenant_id: string; status: string; last_order_sync_at: string | null }> = [];
+  let shopifyConnections: Array<{ shop_domain: string; tenant_id: string; status: string; last_order_sync_at: string | null; plan_key?: string; billing_status?: string }> = [];
 
   if (tenantIds.length > 0) {
     const { data: tenantData, error: tenantQueryError } = await supabase
@@ -75,6 +76,25 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
     stores = (storeData ?? []) as WebsiteStore[];
     storeError = storeQueryError?.message ?? null;
+
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      try {
+        const admin = createAdminClient();
+        const { data: connectedRows } = await admin.from("shopify_installations")
+          .select("shop_domain,tenant_id,status,last_order_sync_at")
+          .in("tenant_id", tenantIds).order("created_at", { ascending: false });
+        const { data: billingRows } = await supabase.from("shopify_billing_subscriptions")
+          .select("shop_domain,plan_key,status").in("tenant_id", tenantIds);
+        const billingByShop = new Map((billingRows ?? []).map((row) => [row.shop_domain, row]));
+        shopifyConnections = (connectedRows ?? []).map((shop) => ({
+          ...shop,
+          plan_key: billingByShop.get(shop.shop_domain)?.plan_key || "free",
+          billing_status: billingByShop.get(shop.shop_domain)?.status || "not subscribed"
+        }));
+      } catch {
+        shopifyConnections = [];
+      }
+    }
   }
 
   return (
@@ -127,7 +147,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
             <label>Shopify domain<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
             <button className="primary" type="submit">Connect Shopify ↗</button>
           </form>
-          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/></article>)}</div>}
+          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"}/></article>)}</div>}
           <p className="fineprint">Shopify Dev Dashboard credentials and an encryption key must be configured on the server before connecting. Public App Store release also requires Shopify review and any required protected-customer-data approval.</p>
         </section>
 
