@@ -10,6 +10,7 @@ type SessionRow = { id: string; started_at: string; active_duration_seconds: num
 type EventRow = { id: string; event_type: string; page_path: string | null; occurred_at: string };
 type LeadRow = { id: string; status: string; created_at: string };
 type StoreRow = { id: string; name: string; domain: string | null };
+type ShopifyOrderRow = { id: string; total_amount: number; currency: string; financial_status: string | null };
 
 type AnalyticsProps = { searchParams: Promise<{ workspace?: string }> };
 
@@ -87,7 +88,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   since.setHours(0, 0, 0, 0);
   const sinceIso = since.toISOString();
 
-  const [visitorResult, sessionCountResult, eventCountResult, leadResult, conversionResult, sessionRowsResult, eventRowsResult, storeResult] = await Promise.all([
+  const [visitorResult, sessionCountResult, eventCountResult, leadResult, conversionResult, sessionRowsResult, eventRowsResult, storeResult, shopifyOrderResult] = await Promise.all([
     supabase.from("visitors").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId),
@@ -95,7 +96,8 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     supabase.from("conversions").select("id,value,currency", { count: "exact" }).eq("tenant_id", tenantId).order("converted_at", { ascending: false }).range(0, 999),
     supabase.from("sessions").select("id,started_at,active_duration_seconds,source,medium,campaign,landing_page").eq("tenant_id", tenantId).gte("started_at", sinceIso).order("started_at", { ascending: true }).limit(2000),
     supabase.from("events").select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId).gte("occurred_at", sinceIso).order("occurred_at", { ascending: false }).limit(2000),
-    supabase.from("stores").select("id,name,domain").eq("tenant_id", tenantId).eq("platform", "website")
+    supabase.from("stores").select("id,name,domain").eq("tenant_id", tenantId).eq("platform", "website"),
+    supabase.from("shopify_orders").select("id,total_amount,currency,financial_status", { count: "exact" }).eq("tenant_id", tenantId).order("created_at_shopify", { ascending: false }).range(0, 999)
   ]);
 
   const sessions = (sessionRowsResult.data ?? []) as SessionRow[];
@@ -103,6 +105,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const leads = (leadResult.data ?? []) as LeadRow[];
   const conversions = [...(conversionResult.data ?? [])];
   const stores = (storeResult.data ?? []) as StoreRow[];
+  const shopifyOrders = [...(shopifyOrderResult.data ?? [])] as ShopifyOrderRow[];
 
   // Supabase's default API row limit can truncate large workspaces. Page through
   // all CRM and conversion rows so pipeline and revenue figures remain accurate.
@@ -130,10 +133,23 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     conversionPageFrom += 1000;
   }
 
-  const queryError = visitorResult.error ?? sessionCountResult.error ?? eventCountResult.error ?? leadResult.error ?? conversionResult.error ?? sessionRowsResult.error ?? eventRowsResult.error ?? storeResult.error ?? pagedQueryError;
+  let shopifyPageFrom = 1000;
+  while (!pagedQueryError && shopifyOrders.length >= shopifyPageFrom) {
+    const { data, error } = await supabase.from("shopify_orders")
+      .select("id,total_amount,currency,financial_status").eq("tenant_id", tenantId)
+      .order("created_at_shopify", { ascending: false }).range(shopifyPageFrom, shopifyPageFrom + 999);
+    if (error) { pagedQueryError = error; break; }
+    const page = (data ?? []) as ShopifyOrderRow[];
+    shopifyOrders.push(...page);
+    if (page.length < 1000) break;
+    shopifyPageFrom += 1000;
+  }
+
+  const queryError = visitorResult.error ?? sessionCountResult.error ?? eventCountResult.error ?? leadResult.error ?? conversionResult.error ?? sessionRowsResult.error ?? eventRowsResult.error ?? storeResult.error ?? shopifyOrderResult.error ?? pagedQueryError;
   const sessionTotal = sessionCountResult.count ?? 0;
   const leadTotal = leadResult.count ?? leads.length;
   const conversionTotal = conversionResult.count ?? conversions.length;
+  const shopifyOrderTotal = shopifyOrderResult.count ?? shopifyOrders.length;
   const averageActiveSeconds = sessions.length
     ? Math.round(sessions.reduce((total, session) => total + (session.active_duration_seconds ?? 0), 0) / sessions.length)
     : 0;
@@ -150,6 +166,14 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     }
   }
   const revenueSummary = revenueByCurrency.size === 0 ? "—" : [...revenueByCurrency.entries()].map(([currency, amount]) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)).join(" · ");
+  const shopifyPaidByCurrency = new Map<string, number>();
+  for (const order of shopifyOrders) {
+    if (order.financial_status === "PAID") {
+      const currency = (order.currency || "EUR").trim();
+      shopifyPaidByCurrency.set(currency, (shopifyPaidByCurrency.get(currency) ?? 0) + Number(order.total_amount));
+    }
+  }
+  const shopifyPaidSummary = shopifyPaidByCurrency.size === 0 ? "—" : [...shopifyPaidByCurrency.entries()].map(([currency, amount]) => new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)).join(" · ");
   const dailyMap = new Map<string, number>();
   for (let i = 0; i < 14; i++) {
     const date = new Date(since);
@@ -250,8 +274,10 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
           <Metric label="Leads" value={leadTotal} note="All-time saved business enquiries" />
           <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
+          <Metric label="Shopify orders" value={shopifyOrderTotal} note="Orders imported from connected stores" />
           <Metric label="Conversions / sessions" value={conversionRate} note="Recorded conversions divided by all-time sessions; not unique-converter rate" />
-          <Metric label="Recorded revenue" value={revenueSummary} note="Recorded conversion values; currencies shown separately" />
+          <Metric label="Recorded revenue" value={revenueSummary} note="CRM conversion values; currencies shown separately" />
+          <Metric label="Paid Shopify order value" value={shopifyPaidSummary} note="Gross totals of orders with PAID status; currencies shown separately" />
         </div>
         <section className="analytics-panel">
           <div className="section-heading"><h2>Performance signals</h2><span className="count-pill">Rule-based · 14 days + CRM</span></div>
