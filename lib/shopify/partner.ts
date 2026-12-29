@@ -22,6 +22,11 @@ export function mapShopifyPlan(items: ActiveShopifyAppSubscription["items"]): "f
   return "free";
 }
 
+export function shopifyPlanHandle(items: ActiveShopifyAppSubscription["items"]): string | null {
+  const handles = Object.values(planHandles);
+  return items.find((item) => handles.includes(item.handle))?.handle || items[0]?.handle || null;
+}
+
 export async function fetchShopifyAppPricingSubscription(shopId: string): Promise<ActiveShopifyAppSubscription | null> {
   const partnerId = process.env.SHOPIFY_PARTNER_ID || "";
   const token = process.env.SHOPIFY_PARTNER_API_TOKEN || "";
