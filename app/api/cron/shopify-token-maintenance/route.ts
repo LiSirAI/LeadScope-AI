@@ -36,20 +36,22 @@ export async function POST(request: NextRequest) {
     .not("encrypted_refresh_token", "is", null)
     .lte("refresh_token_expires_at", refreshBefore)
     .order("refresh_token_expires_at", { ascending: true })
-    .limit(500);
+    .limit(25);
 
   if (error) return NextResponse.json({ error: "Shopify token maintenance could not load installations." }, { status: 500 });
 
-  let refreshed = 0;
-  let failed = 0;
-  for (const installation of installations ?? []) {
+  // Refresh a bounded batch concurrently. The scheduled workflow runs
+  // hourly, so a large merchant base is drained steadily without a long request.
+  const results = await Promise.all((installations ?? []).map(async (installation) => {
     try {
       await getShopifyAccessToken(installation.id, { forceRefresh: true });
-      refreshed++;
+      return true;
     } catch {
-      failed++;
+      return false;
     }
-  }
+  }));
+  const refreshed = results.filter(Boolean).length;
+  const failed = results.length - refreshed;
 
   return NextResponse.json(
     { checked: installations?.length ?? 0, refreshed, failed },
