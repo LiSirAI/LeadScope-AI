@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { addLeadNote, createLead, eraseLeadPersonalData, signOut, updateLeadStatus } from "@/app/actions";
+import { getLocale, translate } from "@/lib/i18n";
 
 type Tenant = { id: string; name: string };
 type Store = { id: string; tenant_id: string; name: string; domain: string | null };
@@ -14,6 +15,7 @@ type Note = { id: string; lead_id: string; body: string; created_at: string };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ error?: string; created?: string; updated?: string; note_added?: string; erased?: string; workspace?: string; q?: string }> }) {
   const params = await searchParams;
+  const locale = await getLocale();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -53,7 +55,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   };
   const count = (status: string) => statusCounts[status] ?? leads.filter((l) => l.status === status).length;
   return <main className="dashboard">
-    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/analytics">Analytics</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
+    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
     <section className="content">
       <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Leads &amp; customers</h1>
       <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown.</p>
