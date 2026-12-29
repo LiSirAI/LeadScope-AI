@@ -23,5 +23,9 @@ api_version = "2026-10"
 compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
 uri = "/api/shopify/webhooks"
 
+[[webhooks.subscriptions]]
+topics = ["app/uninstalled", "orders/create", "orders/updated"]
+uri = "/api/shopify/webhooks"
+
 [build]
 automatically_update_urls_on_dev = false
