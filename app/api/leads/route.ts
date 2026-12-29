@@ -107,15 +107,10 @@ export async function POST(request: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
-  const { data: source, error: sourceError } = await supabase.from("stores").select("tenant_id")
+  const { data: source, error: sourceError } = await supabase.from("stores").select("id")
     .eq("public_key", publicKey).eq("platform", "website").maybeSingle();
   if (sourceError || !source) return NextResponse.json({ error: "Unknown lead capture source." }, { status: 404, headers });
-  const { data: leadQuota, error: quotaError } = await supabase.rpc("consume_workspace_usage", {
-    p_tenant_id: source.tenant_id, p_metric_key: "leads", p_quantity: 1
-  });
-  if (quotaError || !leadQuota) return NextResponse.json({ error: "Workspace lead quota reached or unavailable." }, { status: quotaError ? 503 : 429, headers });
-
-  const { error } = await supabase.rpc("capture_public_lead", {
+  const { error } = await supabase.rpc("capture_public_lead_with_quota", {
     p_public_key: publicKey,
     p_name: name || null,
     p_email: email,
