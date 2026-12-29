@@ -34,7 +34,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   if (canManage && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     try { admin = createAdminClient(); } catch { admin = null; }
   }
-  const inviteUrl = params.invite && params.invite.startsWith((process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\\/$/, "") + "/team/accept?token=") ? params.invite : null;
+  const inviteUrl = params.invite && params.invite.startsWith((process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "") + "/team/accept?token=") ? params.invite : null;
   let emailById: Record<string,string> = {};
   if (admin) {
     const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
