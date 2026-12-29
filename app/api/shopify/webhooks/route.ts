@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readLimitedBody } from "@/lib/read-limited-body";
 import { decryptShopifyToken, validShopDomain, verifyShopifyWebhook } from "@/lib/shopify/security";
 import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
 
@@ -34,33 +35,14 @@ export async function POST(request: NextRequest) {
   const secret = process.env.SHOPIFY_API_SECRET;
   if (!secret) return NextResponse.json({ error: "Webhook verification is not configured." }, { status: 500 });
 
-  const maxWebhookBytes = 2_000_000;
-  const declaredLength = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(declaredLength) && declaredLength > maxWebhookBytes) {
-    return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
+  const bodyRead = await readLimitedBody(request, 2_000_000);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      { error: bodyRead.reason === "too_large" ? "Webhook payload is too large." : "Webhook payload could not be read." },
+      { status: bodyRead.reason === "too_large" ? 413 : 400 }
+    );
   }
-
-  const reader = request.body?.getReader();
-  if (!reader) return NextResponse.json({ error: "Webhook payload is missing." }, { status: 400 });
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      totalBytes += value.byteLength;
-      if (totalBytes > maxWebhookBytes) {
-        await reader.cancel();
-        return NextResponse.json({ error: "Webhook payload is too large." }, { status: 413 });
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return NextResponse.json({ error: "Webhook payload could not be read." }, { status: 400 });
-  } finally {
-    reader.releaseLock();
-  }
-  const rawBody = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("utf8");
+  const rawBody = bodyRead.body;
   const hmac = request.headers.get("x-shopify-hmac-sha256");
   if (!verifyShopifyWebhook(rawBody, hmac, secret)) {
     return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
