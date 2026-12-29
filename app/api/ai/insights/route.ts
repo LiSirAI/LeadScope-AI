@@ -72,7 +72,8 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  const { data: slotAvailable, error: throttleError } = await supabase.rpc("consume_ai_insight_slot");
+  const admin = createAdminClient();
+  const { data: slotAvailable, error: throttleError } = await admin.rpc("consume_ai_insight_slot", { p_user_id: user.id });
   if (throttleError) {
     return NextResponse.json({ error: "AI request protection is temporarily unavailable." }, { status: 503 });
   }
@@ -80,7 +81,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Please wait at least 60 seconds between AI insight requests." }, { status: 429 });
   }
 
-  const admin = createAdminClient();
   const { data: usageAllowed, error: usageError } = await admin.rpc("consume_workspace_usage", {
     p_tenant_id: workspaceId,
     p_metric_key: "ai_reports",
