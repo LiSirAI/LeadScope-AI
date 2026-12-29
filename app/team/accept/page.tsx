@@ -11,6 +11,9 @@ export default async function AcceptInvitationPage({ searchParams }: { searchPar
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=" + encodeURIComponent(`/team/accept?token=${token}`));
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return <main className="auth-shell"><section className="auth-card"><h1>Invitation service unavailable</h1><p className="muted">The server invitation service is not configured. Please contact the workspace administrator.</p></section></main>;
+  }
   const admin = createAdminClient();
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const { data: invitation } = await admin.from("workspace_invitations").select("email,role,status,expires_at")
