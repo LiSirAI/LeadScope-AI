@@ -120,3 +120,16 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 .growth-evidence{font-size:13px;color:#d4e4f8;line-height:1.55}
 .growth-revenue{font-size:clamp(17px,2.4vw,25px)}
 @media(max-width:760px){.growth-recommendations{grid-template-columns:1fr}.growth-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.growth-heading{display:block}.growth-heading .status-pill{display:inline-flex;margin-top:8px}.user-area{flex-wrap:wrap;justify-content:flex-end}}
+
+
+/* Tracked campaign link builder */
+.growth-campaign-builder{margin-top:24px;padding:22px}
+.growth-campaign-form{display:grid;gap:14px;margin-top:18px}
+.growth-campaign-form label{display:grid;gap:7px;color:#cbd7e8;font-size:12px;font-weight:700}
+.growth-campaign-form input,.growth-campaign-form select{width:100%;min-width:0;border:1px solid #34445a;border-radius:10px;background:#091321;color:white;padding:12px;font:inherit}
+.growth-campaign-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.growth-link-preview{display:grid;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#091321}
+.growth-link-preview p{margin:0;overflow-wrap:anywhere;color:#b9d8e9;font-size:12px;line-height:1.55}
+.growth-link-preview button{justify-self:start}
+.growth-campaign-form .primary{justify-self:start}
+@media(max-width:600px){.growth-campaign-fields{grid-template-columns:1fr}.growth-campaign-builder{padding:16px}}
