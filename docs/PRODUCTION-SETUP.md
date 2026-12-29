@@ -16,7 +16,7 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `SHOPIFY_API_KEY` | Public app identifier, server setting | Shopify Dev Dashboard client ID |
 | `SHOPIFY_API_SECRET` | Secret | Shopify OAuth and webhook HMAC secret |
 | `SHOPIFY_TOKEN_ENCRYPTION_KEY` | Secret | Base64-encoded 32-byte AES-256-GCM key for offline tokens |
-| `SHOPIFY_API_VERSION` | Server setting, optional | Shopify Admin GraphQL API version; defaults to `2026-01` |
+| `SHOPIFY_API_VERSION` | Server setting, optional | Shopify Admin GraphQL API version; defaults to `2026-10` |
 | `SHOPIFY_SCOPES` | Server setting, optional | Least-privilege scopes; defaults to `read_orders` |
 | `SHOPIFY_APP_HANDLE` | Server setting | Public Shopify App Store handle used for the hosted plan page |
 | `SHOPIFY_PARTNER_ID` | Server setting | Numeric Partner Dashboard organization ID |
