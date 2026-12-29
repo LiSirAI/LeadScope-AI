@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readLimitedBody } from "@/lib/read-limited-body";
 
 export const runtime = "nodejs";
 
@@ -22,7 +23,14 @@ type StripeEvent = { id: string; type: string; data: { object: Record<string, un
 export async function POST(request: NextRequest) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 500 });
-  const raw = await request.text();
+  const bodyRead = await readLimitedBody(request, 1_000_000);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      { error: bodyRead.reason === "too_large" ? "Stripe event payload is too large." : "Stripe event payload could not be read." },
+      { status: bodyRead.reason === "too_large" ? 413 : 400 }
+    );
+  }
+  const raw = bodyRead.body;
   if (!verifyStripeSignature(raw, request.headers.get("stripe-signature"), secret)) {
     return NextResponse.json({ error: "Invalid Stripe signature." }, { status: 401 });
   }
