@@ -1,22 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { verifyStripeSignature } from "@/lib/stripe/security";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
 
 export const runtime = "nodejs";
-
-function verifyStripeSignature(raw: string, header: string | null, secret: string) {
-  if (!header) return false;
-  const parts = header.split(",").map((part) => part.split("=", 2));
-  const timestamp = parts.find(([key]) => key === "t")?.[1];
-  const signatures = parts.filter(([key]) => key === "v1").map(([, value]) => value);
-  if (!timestamp || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
-  const expected = createHmac("sha256", secret).update(`${timestamp}.${raw}`).digest("hex");
-  return signatures.some((signature) => {
-    const a = Buffer.from(expected); const b = Buffer.from(signature || "");
-    return a.length === b.length && timingSafeEqual(a, b);
-  });
-}
 
 type StripeEvent = { id: string; type: string; data: { object: Record<string, unknown> } };
 
