@@ -39,7 +39,12 @@ export async function POST(request: NextRequest) {
     body: params, cache: "no-store", signal: AbortSignal.timeout(15000)
   }).catch(() => null);
   if (!response?.ok) return NextResponse.json({ error: "Stripe billing portal could not be opened." }, { status: 502 });
-  const session = await response.json() as { url?: string };
+  let session: { url?: string };
+  try {
+    session = await response.json() as { url?: string };
+  } catch {
+    return NextResponse.json({ error: "Stripe returned an unreadable portal response." }, { status: 502 });
+  }
   if (!session.url) return NextResponse.json({ error: "Stripe returned no portal URL." }, { status: 502 });
   let portalUrl: URL;
   try { portalUrl = new URL(session.url); } catch { return NextResponse.json({ error: "Stripe returned an invalid portal URL." }, { status: 502 }); }
