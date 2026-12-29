@@ -83,9 +83,12 @@ export async function POST(request: NextRequest) {
       }).eq("shop_domain", shop);
       await admin.from("shopify_billing_subscriptions").update({ status: "cancelled", confirmation_url: null, updated_at: new Date().toISOString() }).eq("shop_domain", shop);
     } else if (topic === "shop/redact") {
+      // Shopify's shop redaction request requires removal of all shop-linked records,
+      // including operational webhook receipt metadata.
       await admin.from("shopify_orders").delete().eq("shop_domain", shop);
       await admin.from("shopify_installations").delete().eq("shop_domain", shop);
       await admin.from("shopify_billing_subscriptions").delete().eq("shop_domain", shop);
+      await admin.from("shopify_webhook_events").delete().eq("shop_domain", shop);
     } else if (topic === "app_subscriptions/update") {
       if (!installation?.shopify_shop_gid) throw new Error("Shopify store identity is missing");
       const active = await fetchShopifyAppPricingSubscription(installation.shopify_shop_gid);
