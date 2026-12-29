@@ -18,21 +18,21 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 
 The lead-capture and tracking endpoints fail closed with HTTP 503 until the server secrets are configured. The service-role key must only be stored in Netlify's server environment; it must never be exposed in browser code, HTML, logs, or a public repository.
 
-## Database updates
+## Database migrations and retention
 
-1. Re-run the updated `supabase/phase3_event_collection.sql` in Supabase SQL Editor. It replaces the tracking RPC and restricts execution to the server role. The API route now calls it with the server-only service-role key.
-2. Run the complete `supabase/phase5_lead_crm.sql` migration. It is designed to be re-runnable and includes lead capture, CRM permissions, personal-data erasure, visitor erasure, and per-website analytics retention.
-3. Enable Supabase Cron (`pg_cron`) in Database → Extensions, then schedule the retention purge once:
+The connected Supabase project has already received the Phase 2, 3, 5, 6, 7, and 8 database changes, and the retention cron job is active. **Do not paste these migrations into the existing production project again just because this document is being read.** The SQL files are kept in `supabase/` for version control and fresh-environment recovery.
 
-```sql
-select cron.schedule(
-  'leadscope-analytics-retention-daily',
-  '0 3 * * *',
-  $$select public.purge_expired_analytics_data();$$
-);
-```
+For a new Supabase project, apply the migrations in dependency order after reviewing the schema and project settings:
 
-The default analytics retention is 180 days per website and can be changed to 30–730 days by a workspace owner/admin in Privacy controls. The scheduled job removes old analytics events, sessions, visitor identifiers, and expired rate-limit rows. CRM personal data is erased separately from the Leads & CRM page; non-identifying conversion totals are retained.
+1. `supabase/schema.sql`
+2. `supabase/phase2_auth_workspace.sql`
+3. `supabase/phase3_event_collection.sql`
+4. `supabase/phase5_lead_crm.sql`
+5. `supabase/phase6_database_hardening.sql`
+6. `supabase/phase7_active_session_time.sql`
+7. `supabase/phase8_consent_withdrawal.sql`
+
+The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
 ## Cloudflare Turnstile
 
