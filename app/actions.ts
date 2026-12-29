@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createHash, randomBytes } from "node:crypto";
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -45,7 +47,8 @@ export async function signIn(formData: FormData) {
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
-  redirect("/");
+  const next = value(formData, "next");
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 }
 
 export async function signOut() {
@@ -268,4 +271,96 @@ export async function updatePassword(formData: FormData) {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) redirect(`/update-password?error=${encodeURIComponent(error.message)}`);
   redirect("/?password_updated=1");
+}
+
+
+export async function inviteWorkspaceMember(formData: FormData) {
+  const tenantId = value(formData, "tenant_id");
+  const email = value(formData, "email").toLowerCase();
+  const role = value(formData, "role");
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !validEmail(email) || !["admin", "analyst", "sales"].includes(role)) {
+    redirect("/team?error=Enter%20a%20valid%20email%20and%20role");
+  }
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: membership } = await supabase.from("tenant_members").select("role")
+    .eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin"].includes(membership.role)) redirect("/team?error=Only%20workspace%20owners%20and%20admins%20can%20invite%20members");
+
+  const token = randomBytes(32).toString("hex");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const admin = createAdminClient();
+  const { error: saveError } = await admin.from("workspace_invitations").upsert({
+    tenant_id: tenantId, email, role, invited_by: user.id, status: "pending",
+    expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), accepted_at: null, token_hash: tokenHash
+  }, { onConflict: "tenant_id,email" });
+  if (saveError) redirect("/team?error=" + encodeURIComponent(saveError.message));
+
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const acceptPath = `/team/accept?token=${token}`;
+  const inviteUrl = `${siteUrl.replace(/\/$/, "")}${acceptPath}`;
+  const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${siteUrl.replace(/\/$/, "")}/auth/callback?next=${encodeURIComponent(acceptPath)}`
+  });
+
+  // Existing Supabase accounts cannot receive a second Auth invite; the signed,
+  // one-time invitation URL remains available for the workspace admin to share.
+  const inviteNote = inviteError ? "existing_account" : "email_sent";
+  redirect(`/team?workspace=${tenantId}&invite=${encodeURIComponent(inviteUrl)}&invite_status=${inviteNote}`);
+}
+
+export async function acceptWorkspaceInvitation(formData: FormData) {
+  const token = value(formData, "token");
+  if (!/^[a-f0-9]{64}$/i.test(token)) redirect("/team?error=Invalid%20invitation%20link");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || !user.email) redirect("/login?next=" + encodeURIComponent(`/team/accept?token=${token}`));
+
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const admin = createAdminClient();
+  const { data: invitation, error } = await admin.from("workspace_invitations").select("id,tenant_id,email,role,status,expires_at")
+    .eq("token_hash", tokenHash).maybeSingle();
+  if (error || !invitation || invitation.email.toLowerCase() !== user.email.toLowerCase()) {
+    redirect("/team?error=Invitation%20not%20found%20or%20email%20does%20not%20match");
+  }
+  if (invitation.status === "pending" && new Date(invitation.expires_at).getTime() > Date.now()) {
+    const { error: memberError } = await admin.from("tenant_members").upsert({
+      tenant_id: invitation.tenant_id, user_id: user.id, role: invitation.role
+    }, { onConflict: "tenant_id,user_id" });
+    if (memberError) redirect("/team?error=" + encodeURIComponent(memberError.message));
+    await admin.from("workspace_invitations").update({ status: "accepted", accepted_at: new Date().toISOString() }).eq("id", invitation.id);
+  } else if (invitation.status !== "accepted") {
+    redirect("/team?error=This%20invitation%20has%20expired%20or%20was%20revoked");
+  }
+  redirect("/team?workspace=" + invitation.tenant_id + "&accepted=1");
+}
+
+export async function updateWorkspaceMemberRole(formData: FormData) {
+  const tenantId = value(formData, "tenant_id");
+  const userId = value(formData, "user_id");
+  const role = value(formData, "role");
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !/^[0-9a-f-]{36}$/i.test(userId) || !["admin", "analyst", "sales"].includes(role)) redirect("/team?error=Invalid%20member%20role");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: actor } = await supabase.from("tenant_members").select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!actor || !["owner", "admin"].includes(actor.role)) redirect("/team?error=Permission%20denied");
+  const { error } = await supabase.from("tenant_members").update({ role }).eq("tenant_id", tenantId).eq("user_id", userId).neq("role", "owner");
+  if (error) redirect("/team?error=" + encodeURIComponent(error.message));
+  redirect("/team?workspace=" + tenantId + "&updated=1");
+}
+
+export async function removeWorkspaceMember(formData: FormData) {
+  const tenantId = value(formData, "tenant_id");
+  const userId = value(formData, "user_id");
+  if (!/^[0-9a-f-]{36}$/i.test(tenantId) || !/^[0-9a-f-]{36}$/i.test(userId)) redirect("/team?error=Invalid%20member");
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const { data: actor } = await supabase.from("tenant_members").select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!actor || !["owner", "admin"].includes(actor.role)) redirect("/team?error=Permission%20denied");
+  const { error } = await supabase.from("tenant_members").delete().eq("tenant_id", tenantId).eq("user_id", userId).neq("role", "owner");
+  if (error) redirect("/team?error=" + encodeURIComponent(error.message));
+  redirect("/team?workspace=" + tenantId + "&removed=1");
 }
