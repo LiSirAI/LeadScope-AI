@@ -40,7 +40,7 @@ The lead-capture and tracking endpoints use the hosting edge's trusted client-IP
 
 ## Database migrations and retention
 
-The connected Supabase project has already received the Phase 2, 3, 5, 6, 7, 8, 9, 10, 11 and 12 database changes, and the retention cron job is active. **Do not paste these migrations into the existing production project again just because this document is being read.** The SQL files are kept in `supabase/` for version control and fresh-environment recovery.
+The connected Supabase project is healthy and its migration ledger currently runs through `phase19_atomic_webhook_claims` (29 December 2026). It includes the Phase 2–19 application changes plus intervening security/RLS hardening, service-role ACL corrections, retention scheduling and policy optimizations. The daily retention cron is configured. **Do not paste migrations into the existing production project again just because this document is being read.** Important recovery caveat: the `supabase/` directory does not yet contain source SQL for every migration recorded in the live ledger. The tracked SQL files are not, by themselves, a complete reproducible fresh-project migration bundle; export and version the missing migration SQL before attempting a clean-room restore.
 
 For a new Supabase project, apply the migrations in dependency order after reviewing the schema and project settings:
 
