@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { inviteWorkspaceMember, removeWorkspaceMember, signOut, updateWorkspaceMemberRole } from "@/app/actions";
+import { getLocale, translate } from "@/lib/i18n";
 
 type Member = { tenant_id: string; user_id: string; role: string; created_at: string };
 type Tenant = { id: string; name: string };
@@ -10,13 +11,14 @@ type Invitation = { id: string; email: string; role: string; expires_at: string;
 
 export default async function TeamPage({ searchParams }: { searchParams: Promise<{ workspace?: string; error?: string; invite?: string; invite_status?: string; accepted?: string; updated?: string; removed?: string }> }) {
   const params = await searchParams;
+  const locale = await getLocale();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { data: membershipRows } = await supabase.from("tenant_members").select("tenant_id,role").eq("user_id", user.id);
   const memberships = membershipRows ?? [];
   const tenantIds = memberships.map((row) => row.tenant_id);
-  if (!tenantIds.length) return <main className="dashboard"><section className="content"><h1>Team management</h1><p className="muted">Create a workspace before inviting team members.</p><Link href="/">Back to dashboard</Link></section></main>;
+  if (!tenantIds.length) return <main className="dashboard"><section className="content"><h1>{translate(locale,"teamTitle")}</h1><p className="muted">Create a workspace before inviting team members.</p><Link href="/">Back to dashboard</Link></section></main>;
   const { data: tenantRows } = await supabase.from("tenants").select("id,name").in("id", tenantIds).order("created_at");
   const tenants = (tenantRows ?? []) as Tenant[];
   const tenantId = tenantIds.includes(params.workspace || "") ? params.workspace! : tenantIds[0];
@@ -36,7 +38,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     emailById = Object.fromEntries((data?.users ?? []).filter((entry) => members.some((m) => m.user_id === entry.id)).map((entry) => [entry.id, entry.email || ""]));
   }
   return <main className="dashboard">
-    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/analytics">Analytics</Link><Link href="/billing">Billing</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
+    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
     <section className="content">
       <p className="eyebrow">WORKSPACE ACCESS</p><h1>Team management</h1>
       <p className="muted">Invite colleagues and assign the least-privilege role they need. Workspace owners cannot be removed or demoted from this screen.</p>
@@ -51,7 +53,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           {canManage && member.role !== "owner" && <div className="team-actions"><form action={updateWorkspaceMemberRole}><input type="hidden" name="tenant_id" value={tenantId}/><input type="hidden" name="user_id" value={member.user_id}/><select name="role" defaultValue={member.role}><option value="admin">Admin</option><option value="analyst">Analyst</option><option value="sales">Sales</option></select><button className="ghost-button">Save role</button></form><form action={removeWorkspaceMember}><input type="hidden" name="tenant_id" value={tenantId}/><input type="hidden" name="user_id" value={member.user_id}/><button className="ghost-button" type="submit">Remove</button></form></div>}
         </article>)}</div>
       </section>
-      {canManage && <section className="setup-card"><h2>Invite a team member</h2><form action={inviteWorkspaceMember} className="form"><input type="hidden" name="tenant_id" value={tenantId}/><label>Email address<input name="email" type="email" required maxLength={254} placeholder="colleague@company.com"/></label><label>Workspace role<select name="role" defaultValue="analyst"><option value="admin">Admin — manage team and settings</option><option value="analyst">Analyst — view analytics</option><option value="sales">Sales — manage leads and notes</option></select></label><button className="primary">Create invitation ↗</button></form>
+      {canManage && <section className="setup-card"><h2>{translate(locale,"inviteMember")}</h2><form action={inviteWorkspaceMember} className="form"><input type="hidden" name="tenant_id" value={tenantId}/><label>Email address<input name="email" type="email" required maxLength={254} placeholder="colleague@company.com"/></label><label>Workspace role<select name="role" defaultValue="analyst"><option value="admin">Admin — manage team and settings</option><option value="analyst">Analyst — view analytics</option><option value="sales">Sales — manage leads and notes</option></select></label><button className="primary">Create invitation ↗</button></form>
         {!!invitations.length && <div className="source-section"><h3>Pending invitations</h3>{invitations.map((invite) => <p className="fineprint" key={invite.id}>{invite.email} · {invite.role} · expires {new Date(invite.expires_at).toLocaleDateString()}</p>)}</div>}
       </section>}
     </section>
