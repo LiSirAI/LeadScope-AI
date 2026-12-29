@@ -32,7 +32,7 @@ The app's existing OAuth callback continues to register shop-specific `orders/cr
 
 ## Verify after deploy
 
-In Shopify Dev Dashboard, open the LeadScope AI app's version/configuration and confirm that all three compliance topics are present and point to the deployed Worker host. Then install/reinstall the app on the development store and verify webhook deliveries in Shopify's webhook delivery logs. Do not send test or destructive redaction payloads to a production store.
+In Shopify Dev Dashboard, open the LeadScope AI app's version/configuration and confirm that all three compliance topics are present and point to the deployed Worker host. Then install/reinstall the app on the development store and verify webhook deliveries in Shopify's webhook delivery logs. Only after all three topics are visibly present in the deployed app version, set the runtime variable `SHOPIFY_COMPLIANCE_WEBHOOKS_CONFIGURED=true` so the Sources page records the operator's verification. This flag is a display marker, not a technical probe. Do not send test or destructive redaction payloads to a production store.
 
 ## Public release is still blocked
 
