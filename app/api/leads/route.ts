@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { getTrustedClientIp } from "@/lib/request-ip";
 
 export const runtime = "nodejs";
 
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
   const rateLimitSecret = process.env.LEADSCOPE_RATE_LIMIT_SECRET;
-  const remoteIp = request.headers.get("x-nf-client-connection-ip");
+  const remoteIp = getTrustedClientIp(request);
 
   if (!supabaseUrl || !serviceRoleKey || !turnstileSecret || !rateLimitSecret || rateLimitSecret.length < 32 || !remoteIp) {
     return NextResponse.json({ error: "Lead capture security is not configured" }, { status: 503, headers });
