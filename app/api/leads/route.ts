@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getTrustedClientIp } from "@/lib/request-ip";
+import { readLimitedBody } from "@/lib/read-limited-body";
 
 export const runtime = "nodejs";
 
@@ -33,10 +34,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "A valid HTTPS website origin is required" }, { status: 400 });
   }
   const headers = corsHeaders(origin);
-  const rawBody = await request.text();
-  if (new TextEncoder().encode(rawBody).byteLength > 6000) {
-    return NextResponse.json({ error: "Request too large" }, { status: 413, headers });
+  const bodyRead = await readLimitedBody(request, 6000);
+  if (!bodyRead.ok) {
+    return NextResponse.json(
+      { error: bodyRead.reason === "too_large" ? "Request too large" : "Request body could not be read" },
+      { status: bodyRead.reason === "too_large" ? 413 : 400, headers }
+    );
   }
+  const rawBody = bodyRead.body;
 
   let body: Record<string, unknown>;
   try {
