@@ -112,3 +112,31 @@ jobs:
           check_unauthorized POST /api/shopify/sync
           check_unauthorized POST /api/shopify/billing/subscribe
           check_unauthorized POST /api/cron/shopify-token-maintenance
+
+      - name: Verify Shopify install preserves OAuth request through login
+        shell: bash
+        run: |
+          base="${NEXT_PUBLIC_SITE_URL%/}"
+          shop="leadscope-smoke.myshopify.com"
+          workspace="00000000-0000-4000-8000-000000000000"
+          status="$(curl -sS -D /tmp/leadscope-install-headers.txt -o /tmp/leadscope-install-body.txt -w '%{http_code}' "$base/api/shopify/install?shop=$shop&workspace=$workspace" || true)"
+          if [ "$status" != "307" ]; then
+            echo "::error::Expected HTTP 307 login redirect for unauthenticated Shopify install, received $status"
+            cat /tmp/leadscope-install-body.txt || true
+            exit 1
+          fi
+          location="$(awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' /tmp/leadscope-install-headers.txt)"
+          node - "$base" "$location" "$shop" "$workspace" <<'NODE'
+          const [base, location, shop, workspace] = process.argv.slice(2);
+          const target = new URL(location, base);
+          const next = target.searchParams.get("next") || "";
+          if (target.pathname !== "/login" ||
+              !next.startsWith("/api/shopify/install?") ||
+              !next.includes("shop=" + shop) ||
+              !next.includes("workspace=" + workspace)) {
+            console.error("Shopify install redirect did not preserve the original OAuth request.");
+            console.error({ pathname: target.pathname, next });
+            process.exit(1);
+          }
+          console.log("Shopify install redirect preserves shop and workspace through login.");
+          NODE
