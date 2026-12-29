@@ -88,13 +88,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "AI usage protection is not configured on the server." }, { status: 503 });
   }
   const admin = createAdminClient();
-  const { data: slotAvailable, error: throttleError } = await admin.rpc("consume_ai_insight_slot", { p_user_id: user.id });
-  if (throttleError) {
-    return NextResponse.json({ error: "AI request protection is temporarily unavailable." }, { status: 503 });
-  }
-  if (!slotAvailable) {
-    return NextResponse.json({ error: "Please wait at least 60 seconds between AI insight requests." }, { status: 429 });
-  }
 
   // Capture the quota month before reserving usage so a month boundary during
   // the database call cannot make a later refund target the wrong period.
@@ -111,9 +104,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "This workspace has reached its monthly AI report limit. Upgrade the plan to continue." }, { status: 429 });
   }
 
-  // Capture the same UTC month key used by the database quota function so
-  // a provider failure near month-end refunds the original reservation.
-
   const refundUsage = async () => {
     const { data, error } = await admin.rpc("refund_workspace_usage", {
       p_tenant_id: workspaceId,
@@ -123,6 +113,24 @@ export async function POST(request: NextRequest) {
     });
     return !error && data === true;
   };
+
+  // Do not consume the monthly report quota when the per-user cooldown blocks
+  // a request. Refund the reservation if the cooldown or its check fails.
+  const { data: slotAvailable, error: throttleError } = await admin.rpc("consume_ai_insight_slot", { p_user_id: user.id });
+  if (throttleError) {
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "AI request protection is temporarily unavailable.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 503 });
+  }
+  if (!slotAvailable) {
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "Please wait at least 60 seconds between AI insight requests.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 429 });
+  }
 
   const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
   const prompt = [
