@@ -72,6 +72,9 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: "AI usage protection is not configured on the server." }, { status: 503 });
+  }
   const admin = createAdminClient();
   const { data: slotAvailable, error: throttleError } = await admin.rpc("consume_ai_insight_slot", { p_user_id: user.id });
   if (throttleError) {
