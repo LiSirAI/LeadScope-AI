@@ -108,6 +108,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "This workspace has reached its monthly AI report limit. Upgrade the plan to continue." }, { status: 429 });
   }
 
+  // Capture the same UTC month key used by the database quota function so
+  // a provider failure near month-end refunds the original reservation.
+  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
+  const refundUsage = async () => {
+    const { data, error } = await admin.rpc("refund_workspace_usage", {
+      p_tenant_id: workspaceId,
+      p_metric_key: "ai_reports",
+      p_period_start: usagePeriodStart,
+      p_quantity: 1
+    });
+    return !error && data === true;
+  };
+
   const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
   const prompt = [
     "You are LeadScope AI, a cautious business analytics assistant.",
@@ -138,22 +151,38 @@ export async function POST(request: NextRequest) {
       cache: "no-store"
     });
   } catch {
-    return NextResponse.json({ error: "The AI provider could not be reached. Please try again later." }, { status: 502 });
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider could not be reached. Please try again later.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
   }
 
   if (!providerResponse.ok) {
-    return NextResponse.json({ error: "The AI provider rejected the request. Check the server-side AI configuration." }, { status: 502 });
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider rejected the request. Check the server-side AI configuration.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
   }
 
   let result: { choices?: Array<{ message?: { content?: string } }> };
   try {
     result = await providerResponse.json() as { choices?: Array<{ message?: { content?: string } }> };
   } catch {
-    return NextResponse.json({ error: "The AI provider returned an unreadable response." }, { status: 502 });
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider returned an unreadable response.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
   }
   const insight = result.choices?.[0]?.message?.content?.trim();
   if (!insight) {
-    return NextResponse.json({ error: "The AI provider returned an empty analysis." }, { status: 502 });
+    const quotaRefunded = await refundUsage();
+    return NextResponse.json({
+      error: "The AI provider returned an empty analysis.",
+      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
+    }, { status: 502 });
   }
 
   return NextResponse.json({
