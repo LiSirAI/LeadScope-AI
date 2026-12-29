@@ -10,5 +10,5 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const locale = await getLocale();
-  return <html lang={locale}><body><LanguageSwitcher initialLocale={locale}/>{children}</body></html>;
+  return <html lang={locale}><body><LanguageSwitcher initialLocale={locale}/>{children}<footer className="legal-footer"><span>© {new Date().getFullYear()} LeadScope AI</span><nav aria-label="Legal"><a href="/legal/privacy">Privacy notice</a><a href="/legal/terms">Terms of service</a><a href="/privacy">Privacy controls</a></nav></footer></body></html>;
 }
