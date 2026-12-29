@@ -55,9 +55,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   };
   const count = (status: string) => statusCounts[status] ?? leads.filter((l) => l.status === status).length;
   return <main className="dashboard">
-    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
+    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
     <section className="content">
-      <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>Leads &amp; customers</h1>
+      <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>{translate(locale,"leadsTitle")}</h1>
       <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown.</p>
       {params.error && <p className="notice error">{params.error}</p>}
       {params.created && <p className="notice success">Lead created.</p>}
