@@ -160,7 +160,7 @@ export async function POST(request: NextRequest) {
       // LeadScope deliberately does not fetch or persist Shopify customer PII.
     } else {
       const { error: receiptError } = await admin.from("shopify_webhook_events")
-        .update({ processing_status: "ignored", processed_at: new Date().toISOString() })
+        .update({ processing_status: "ignored", processed_at: new Date().toISOString(), processing_started_at: null })
         .eq("shop_domain", shop).eq("delivery_id", deliveryId);
       if (receiptError) throw receiptError;
       return NextResponse.json({ received: true, ignored: true });
