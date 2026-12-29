@@ -23,13 +23,14 @@ type WebsiteStore = {
 };
 
 type SourcesProps = {
-  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string; compliance?: string; shopify_billing?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string; shopify_billing?: string }>;
 };
 
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
   const params = await searchParams;
   const locale = await getLocale();
   const shopifyConfigured = Boolean(process.env.SHOPIFY_API_KEY && process.env.SHOPIFY_API_SECRET && process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const complianceWebhooksMarkedConfigured = process.env.SHOPIFY_COMPLIANCE_WEBHOOKS_CONFIGURED === "true";
   const trackerBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://leadscope-ai.136515088.workers.dev").replace(/\/+$/, "");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -142,7 +143,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <p className="notice success">Tracking {params.updated}.</p>
         )}
 
-        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Store-specific order/uninstall webhooks: {params.webhooks === "registered" ? "registered" : "pending; check the store webhook subscriptions"}. Mandatory app-level privacy webhooks (customers/data_request, customers/redact, shop/redact): {params.compliance === "configured" ? "configured" : "still require configuration in Shopify Dev Dashboard or app configuration"}.</p>}
+        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Store-specific order/uninstall webhooks: {params.webhooks === "registered" ? "registered" : "pending; check the store webhook subscriptions"}. Mandatory app-level privacy webhooks (customers/data_request, customers/redact, shop/redact): {complianceWebhooksMarkedConfigured ? "marked configured by the operator; verify the deployed app version in Shopify Dev Dashboard" : "not yet confirmed; deploy the app configuration and verify all three topics in Shopify Dev Dashboard"}.</p>}
         {params.shopify_billing === "active" && <p className="notice success">Shopify subscription is active.</p>}
         {params.shopify_billing === "not_active" && <p className="notice">Shopify did not activate the selected subscription.</p>}
         <section className="setup-card" id="shopify-connect">
