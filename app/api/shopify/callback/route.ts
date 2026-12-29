@@ -41,10 +41,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify authorization could not be verified." }, { status: 401 });
   }
 
+  // New Shopify apps must use expiring offline access tokens. The refresh
+  // token is rotated on every refresh and must be stored encrypted alongside
+  // the access token.
+  const tokenRequest = new URLSearchParams({
+    client_id: clientId,
+    client_secret: secret,
+    code,
+    expiring: "1"
+  });
   const tokenResponse = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: clientId, client_secret: secret, code }),
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+    body: tokenRequest,
     cache: "no-store",
     signal: AbortSignal.timeout(15000)
   }).catch(() => null);
@@ -53,14 +62,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify token exchange failed." }, { status: 502 });
   }
 
-  let tokenData: { access_token?: string; scope?: string };
+  let tokenData: { access_token?: string; refresh_token?: string; expires_in?: number; refresh_token_expires_in?: number; scope?: string };
   try {
-    tokenData = await tokenResponse.json() as { access_token?: string; scope?: string };
+    tokenData = await tokenResponse.json() as typeof tokenData;
   } catch {
     clearState();
     return NextResponse.json({ error: "Shopify returned an unreadable token response." }, { status: 502 });
   }
-  if (typeof tokenData.access_token !== "string" || !tokenData.access_token) {
+  if (typeof tokenData.access_token !== "string" || !tokenData.access_token ||
+      typeof tokenData.refresh_token !== "string" || !tokenData.refresh_token ||
+      !Number.isFinite(tokenData.expires_in) || (tokenData.expires_in ?? 0) <= 0 ||
+      !Number.isFinite(tokenData.refresh_token_expires_in) || (tokenData.refresh_token_expires_in ?? 0) <= 0) {
     clearState();
     return NextResponse.json({ error: "Shopify did not return a valid access token." }, { status: 502 });
   }
@@ -140,6 +152,10 @@ export async function GET(request: NextRequest) {
       shopify_shop_gid: shopifyShopGid,
       store_handle: storeHandle,
       encrypted_access_token: encryptShopifyToken(tokenData.access_token),
+      encrypted_refresh_token: encryptShopifyToken(tokenData.refresh_token),
+      access_token_expires_at: new Date(Date.now() + tokenData.expires_in! * 1000).toISOString(),
+      refresh_token_expires_at: new Date(Date.now() + tokenData.refresh_token_expires_in! * 1000).toISOString(),
+      refresh_lock_until: null,
       scopes: grantedScopes,
       api_version: process.env.SHOPIFY_API_VERSION || "2026-10",
       status: "active",
