@@ -42,16 +42,22 @@ export async function POST(request: NextRequest) {
   const customerId = typeof object.customer === "string" ? object.customer : null;
   const invoiceParent = object.parent as { subscription_details?: { subscription?: string } } | undefined;
   const subscriptionId = typeof object.id === "string" && event.type.startsWith("customer.subscription.") ? object.id : (typeof object.subscription === "string" ? object.subscription : invoiceParent?.subscription_details?.subscription || null);
-  const planKey = metadata.plan_key && ["starter","growth","scale"].includes(metadata.plan_key) ? metadata.plan_key : "starter";
+  const planKey = metadata.plan_key && ["starter","growth","scale"].includes(metadata.plan_key) ? metadata.plan_key : null;
 
   try {
     if (event.type === "checkout.session.completed" && tenantId) {
-      const { error } = await admin.from("workspace_subscriptions").upsert({
-        tenant_id: tenantId, plan_key: planKey, status: "active", billing_provider: "stripe",
-        stripe_customer_id: customerId, stripe_subscription_id: subscriptionId, updated_at: new Date().toISOString()
-      }, { onConflict: "tenant_id" });
+      // Checkout completion is not the authoritative subscription lifecycle event:
+      // delayed payment methods can complete checkout before funds are settled.
+      // Link identifiers only; customer.subscription.* controls entitlement status.
+      const { error } = await admin.from("workspace_subscriptions").update({
+        billing_provider: "stripe",
+        stripe_customer_id: customerId,
+        stripe_subscription_id: subscriptionId,
+        updated_at: new Date().toISOString()
+      }).eq("tenant_id", tenantId);
       if (error) throw error;
     } else if (event.type.startsWith("customer.subscription.") && tenantId) {
+      if (!planKey) throw new Error("Stripe subscription metadata is missing a valid LeadScope plan key");
       const status = String(object.status || "incomplete");
       const safeStatus = ["trialing","active","past_due","canceled","incomplete","unpaid"].includes(status) ? status : "incomplete";
       const epoch = (value: unknown) => typeof value === "number" ? new Date(value * 1000).toISOString() : null;
