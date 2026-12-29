@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { fetchShopifyAppPricingSubscription, mapShopifyPlan } from "@/lib/shopify/partner";
+import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
 import { validShopDomain } from "@/lib/shopify/security";
 
 export const runtime = "nodejs";
