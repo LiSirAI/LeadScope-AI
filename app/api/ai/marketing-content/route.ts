@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const TYPES = ["product", "seo", "social", "email"] as const;
+const TYPES = ["product", "seo", "social", "email", "ads"] as const;
 type ContentType = typeof TYPES[number];
 
 export async function POST(request: NextRequest) {
@@ -58,7 +58,8 @@ export async function POST(request: NextRequest) {
     product: "Write a conversion-focused product page description with a short headline, benefit-led paragraphs and concise feature bullets.",
     seo: "Create an SEO title (max 60 characters), meta description (max 155 characters), primary search phrase and 5 related search phrases.",
     social: "Create one organic social post with a strong but honest opening, customer benefit, a clear call to action and 5 relevant hashtags.",
-    email: "Create a permission-based marketing email with 3 subject line options, preview text, concise body and one clear call to action."
+    email: "Create a permission-based marketing email with 3 subject line options, preview text, concise body and one clear call to action.",
+    ads: "Create 3 distinct paid-ad concepts. For each provide an angle, primary text, headline, description and CTA. Include concise variants suitable for search and social placements. Make no unsupported claims and clearly mark any offer details that the merchant has not supplied as placeholders."
   }[type];
 
   const prompt = [
@@ -68,6 +69,7 @@ export async function POST(request: NextRequest) {
     "Use only facts supplied by the merchant. Never invent certifications, reviews, guarantees, product performance, stock scarcity, discounts, shipping promises or health claims.",
     "Do not imply a customer has consented to marketing. For email, remind the merchant to send only to recipients with valid marketing permission and include their unsubscribe process.",
     "Avoid keyword stuffing, deceptive urgency and unsupported superlatives. Make the output practical and ready for merchant review.",
+    ...(type === "seo" ? ["SEO note: you do not have live keyword-volume or ranking data. Present keyword ideas as hypotheses, group them by likely search intent, and never invent search volumes, difficulty scores or ranking positions. Include a suggested page outline and internal-link ideas."] : []),
     "Merchant brief:",
     JSON.stringify({ productName, audience, features, offer })
   ].join("\n\n");
