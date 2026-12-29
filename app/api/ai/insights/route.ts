@@ -96,6 +96,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Please wait at least 60 seconds between AI insight requests." }, { status: 429 });
   }
 
+  // Capture the quota month before reserving usage so a month boundary during
+  // the database call cannot make a later refund target the wrong period.
+  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
   const { data: usageAllowed, error: usageError } = await admin.rpc("consume_workspace_usage", {
     p_tenant_id: workspaceId,
     p_metric_key: "ai_reports",
@@ -110,7 +113,7 @@ export async function POST(request: NextRequest) {
 
   // Capture the same UTC month key used by the database quota function so
   // a provider failure near month-end refunds the original reservation.
-  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
+
   const refundUsage = async () => {
     const { data, error } = await admin.rpc("refund_workspace_usage", {
       p_tenant_id: workspaceId,
