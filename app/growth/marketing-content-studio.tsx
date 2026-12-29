@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 type Labels = {
-  title: string; intro: string; product: string; seo: string; social: string; email: string;
+  title: string; intro: string; product: string; seo: string; social: string; email: string; ads: string;
   productName: string; audience: string; features: string; offer: string; tone: string;
   generate: string; generating: string; copy: string; copied: string; placeholder: string;
   config: string;
@@ -12,7 +12,7 @@ type Labels = {
 export default function MarketingContentStudio({ workspaceId, language, labels }: {
   workspaceId: string; language: "en" | "de" | "zh"; labels: Labels;
 }) {
-  const [type, setType] = useState<"product" | "seo" | "social" | "email">("product");
+  const [type, setType] = useState<"product" | "seo" | "social" | "email" | "ads">("product");
   const [productName, setProductName] = useState("");
   const [audience, setAudience] = useState("");
   const [features, setFeatures] = useState("");
@@ -51,7 +51,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     <section className="analytics-panel growth-content-studio">
       <div className="section-heading"><div><h2>{labels.title}</h2><p className="muted">{labels.intro}</p></div></div>
       <div className="growth-studio-types" role="group" aria-label="Content type">
-        {(["product", "seo", "social", "email"] as const).map((item) => (
+        {(["product", "seo", "social", "email", "ads"] as const).map((item) => (
           <button type="button" key={item} className={type === item ? "primary" : "ghost-button"} onClick={() => setType(item)}>
             {labels[item]}
           </button>
