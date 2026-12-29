@@ -61,7 +61,7 @@ export default async function PrivacyPage({
           <div className="section-heading"><div><h3>{store.name}</h3><p className="muted">{store.domain ?? "No domain"}</p></div><span className="status-pill">{store.analytics_retention_days} days</span></div>
           <form action={setStoreAnalyticsRetention} className="tracking-toggle">
             <input type="hidden" name="store_id" value={store.id}/>
-            <label>Keep analytics data<select name="retention_days" defaultValue={String(store.analytics_retention_days)}><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option><option value="730">730 days</option></select></label>
+            <label>{translate(locale,"analyticsRetention")}<select name="retention_days" defaultValue={String(store.analytics_retention_days)}><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option><option value="730">730 days</option></select></label>
             <button className="ghost-button">{translate(locale,"saveRetention")}</button>
           </form>
         </article>)}
