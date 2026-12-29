@@ -86,8 +86,8 @@ export default async function Home({ searchParams }: HomeProps) {
 
         <h1>
           {tenants.length > 0
-            ? "Your workspaces"
-            : "Set up your workspace"}
+            ? translate(locale,"workspaces")
+            : translate(locale,"setupWorkspace")}
         </h1>
 
         <p className="muted">
@@ -126,7 +126,7 @@ export default async function Home({ searchParams }: HomeProps) {
                 <h2>{tenant.name}</h2>
 
                 <p className="muted">
-                  Role:{" "}
+                  {translate(locale,"roleLabel")}:{" "}
                   {memberships.find(
                     (membership) =>
                       membership.tenant_id === tenant.id
@@ -137,7 +137,7 @@ export default async function Home({ searchParams }: HomeProps) {
                   Workspace ID: {tenant.id}
                 </p>
                 <Link className="action-link" href="/sources">
-                  Manage website sources ↗
+                  {translate(locale,"manageSources")} ↗
                 </Link>
               </article>
             ))}
@@ -146,7 +146,7 @@ export default async function Home({ searchParams }: HomeProps) {
           <section className="setup-card">
             <div className="brand-mark large">⌘</div>
 
-            <h2>Create your business workspace</h2>
+            <h2>{translate(locale,"businessWorkspace")}</h2>
 
             <p className="muted">
               Your business data will be separated from every
@@ -155,7 +155,7 @@ export default async function Home({ searchParams }: HomeProps) {
 
             <form action={createWorkspace} className="form">
               <label>
-                Business or workspace name
+                {translate(locale,"businessWorkspaceName")}
                 <input
                   name="name"
                   required
@@ -166,14 +166,14 @@ export default async function Home({ searchParams }: HomeProps) {
               </label>
 
               <button className="primary">
-                Create workspace <span>↗</span>
+                {translate(locale,"createWorkspace")} <span>↗</span>
               </button>
             </form>
           </section>
         )}
 
         <div className="privacy-note">
-          <strong>Privacy-first analytics</strong>
+          <strong>{translate(locale,"privacyFirst")}</strong>
           <p className="muted">
             LeadScope AI is being built around data minimisation,
             tenant isolation and consent-aware tracking. Visitor
