@@ -23,7 +23,7 @@ type WebsiteStore = {
 };
 
 type SourcesProps = {
-  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string; shopify_billing?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string; compliance?: string; shopify_billing?: string }>;
 };
 
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
@@ -142,7 +142,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <p className="notice success">Tracking {params.updated}.</p>
         )}
 
-        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Webhook registration: {params.webhooks === "registered" ? "complete" : "pending; check Shopify Dev Dashboard configuration"}.</p>}
+        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Store-specific order/uninstall webhooks: {params.webhooks === "registered" ? "registered" : "pending; check the store webhook subscriptions"}. Mandatory app-level privacy webhooks (customers/data_request, customers/redact, shop/redact): {params.compliance === "configured" ? "configured" : "still require configuration in Shopify Dev Dashboard or app configuration"}.</p>}
         {params.shopify_billing === "active" && <p className="notice success">Shopify subscription is active.</p>}
         {params.shopify_billing === "not_active" && <p className="notice">Shopify did not activate the selected subscription.</p>}
         <section className="setup-card" id="shopify-connect">
