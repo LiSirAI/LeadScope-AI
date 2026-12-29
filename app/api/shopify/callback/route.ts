@@ -47,10 +47,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify token exchange failed." }, { status: 502 });
   }
 
-  const tokenData = await tokenResponse.json() as { access_token?: string; scope?: string };
-  if (!tokenData.access_token) {
+  let tokenData: { access_token?: string; scope?: string };
+  try {
+    tokenData = await tokenResponse.json() as { access_token?: string; scope?: string };
+  } catch {
     clearState();
-    return NextResponse.json({ error: "Shopify did not return an access token." }, { status: 502 });
+    return NextResponse.json({ error: "Shopify returned an unreadable token response." }, { status: 502 });
+  }
+  if (typeof tokenData.access_token !== "string" || !tokenData.access_token) {
+    clearState();
+    return NextResponse.json({ error: "Shopify did not return a valid access token." }, { status: 502 });
   }
 
   const shopInfoResponse = await fetch(`https://${shop}/admin/api/${process.env.SHOPIFY_API_VERSION || "2026-01"}/graphql.json`, {
@@ -64,7 +70,17 @@ export async function GET(request: NextRequest) {
     clearState();
     return NextResponse.json({ error: "Shopify store identity could not be verified." }, { status: 502 });
   }
-  const shopInfoResult = await shopInfoResponse.json() as { data?: { shop?: { id?: string; myshopifyDomain?: string } } };
+  let shopInfoResult: { data?: { shop?: { id?: string; myshopifyDomain?: string } }; errors?: unknown[] };
+  try {
+    shopInfoResult = await shopInfoResponse.json() as typeof shopInfoResult;
+  } catch {
+    clearState();
+    return NextResponse.json({ error: "Shopify returned an unreadable store identity response." }, { status: 502 });
+  }
+  if (shopInfoResult.errors?.length) {
+    clearState();
+    return NextResponse.json({ error: "Shopify could not verify the authorized store identity." }, { status: 502 });
+  }
   const shopifyShopGid = shopInfoResult.data?.shop?.id || "";
   const storeHandle = shopInfoResult.data?.shop?.myshopifyDomain?.replace(/\.myshopify\.com$/i, "") || "";
   if (!/^gid:\/\/shopify\/Shop\//.test(shopifyShopGid) || storeHandle !== shop.replace(/\.myshopify\.com$/i, "")) {
