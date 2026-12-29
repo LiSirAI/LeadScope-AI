@@ -60,7 +60,12 @@ export async function POST(request: NextRequest) {
       signal: AbortSignal.timeout(20000)
     }).catch(() => null);
     if (!response?.ok) return NextResponse.json({ error: "Shopify order sync request failed." }, { status: 502 });
-    const result = await response.json() as { data?: { orders?: { edges: Edge[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: unknown[] };
+    let result: { data?: { orders?: { edges: Edge[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: unknown[] };
+    try {
+      result = await response.json() as typeof result;
+    } catch {
+      return NextResponse.json({ error: "Shopify returned an unreadable order response." }, { status: 502 });
+    }
     if (result.errors?.length || !result.data?.orders) return NextResponse.json({ error: "Shopify returned an invalid order response." }, { status: 502 });
 
     for (const edge of result.data.orders.edges) {
@@ -84,7 +89,9 @@ export async function POST(request: NextRequest) {
     after = result.data.orders.pageInfo.endCursor;
   }
 
-  await admin.from("shopify_installations").update({ last_order_sync_at: new Date().toISOString() })
+  const { error: syncError } = await admin.from("shopify_installations")
+    .update({ last_order_sync_at: new Date().toISOString() })
     .eq("tenant_id", tenantId).eq("shop_domain", shop);
+  if (syncError) return NextResponse.json({ error: "Orders were synced, but the sync timestamp could not be saved." }, { status: 500 });
   return NextResponse.json({ synced, quotaReached }, { headers: { "Cache-Control": "no-store" } });
 }
