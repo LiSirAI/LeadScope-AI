@@ -7,7 +7,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   async function subscribe(plan: string) {
-    setBusy(true); setError(""); setSuccess(""); setSuccess("");
+    setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/shopify/billing/subscribe", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -22,7 +22,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
     }
   }
   async function cancel() {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setSuccess("");
     try {
       const response = await fetch("/api/shopify/billing/cancel", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -35,15 +35,18 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
       setError(e instanceof Error ? e.message : "Could not cancel Shopify subscription.");
     } finally { setBusy(false); }
   }
-  const priceLabel = (plan: string) => { const amount = Number(prices[plan]); return Number.isFinite(amount) && amount > 0 ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount) + " / month" : "Price not configured"; };\n  const canChoose = (plan: string) => Number.isFinite(Number(prices[plan])) && Number(prices[plan]) > 0 && status !== "pending";\n  return <div className="shopify-billing-control">
+  const priceLabel = (plan: string) => { const amount = Number(prices[plan]); return Number.isFinite(amount) && amount > 0 ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount) + " / month" : "Price not configured"; };
+  const canChoose = (plan: string) => Number.isFinite(Number(prices[plan])) && Number(prices[plan]) > 0 && status !== "pending";
+  return <div className="shopify-billing-control">
     <p className="fineprint">Shopify App plan: {currentPlan} · {status}</p>
     <div className="team-actions">
-      <button className="ghost-button" disabled={busy} onClick={() => subscribe("starter")} disabled={!canChoose("starter")}>{`Starter · ${priceLabel("starter")}`}</button>
-      <button className="ghost-button" disabled={busy} onClick={() => subscribe("growth")} disabled={!canChoose("growth")}>{`Growth · ${priceLabel("growth")}`}</button>
-      <button className="ghost-button" disabled={busy} onClick={() => subscribe("scale")} disabled={!canChoose("scale")}>{`Scale · ${priceLabel("scale")}`}</button>
+      <button className="ghost-button" disabled={busy || !canChoose("starter")} onClick={() => subscribe("starter")}>{`Starter · ${priceLabel("starter")}`}</button>
+      <button className="ghost-button" disabled={busy || !canChoose("growth")} onClick={() => subscribe("growth")}>{`Growth · ${priceLabel("growth")}`}</button>
+      <button className="ghost-button" disabled={busy || !canChoose("scale")} onClick={() => subscribe("scale")}>{`Scale · ${priceLabel("scale")}`}</button>
     </div>
     {status === "active" && <button className="ghost-button" type="button" disabled={busy} onClick={cancel}>Cancel Shopify plan</button>}
     {busy && <p className="fineprint">Waiting for Shopify approval…</p>}
-    {error && <p className="notice error">{error}</p>}\n    {success && <p className="notice success">{success}</p>}
+    {error && <p className="notice error">{error}</p>}
+    {success && <p className="notice success">{success}</p>}
   </div>;
 }
