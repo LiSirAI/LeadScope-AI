@@ -44,7 +44,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const { data: noteRows } = leads.length ? await supabase.from("lead_notes").select("id,lead_id,body,created_at").in("lead_id", leads.map((l) => l.id)).order("created_at", { ascending: false }) : { data: [] as Note[] };
   const notes = (noteRows ?? []) as Note[];
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? "Website";
-  const count = (status: string) => ({ new: newCountResult.count, contacted: contactedCountResult.count, qualified: qualifiedCountResult.count, won: wonCountResult.count, lost: lostCountResult.count }[status] ?? leads.filter((l) => l.status === status).length);
+  const statusCounts: Record<string, number | null> = {
+    new: newCountResult.count,
+    contacted: contactedCountResult.count,
+    qualified: qualifiedCountResult.count,
+    won: wonCountResult.count,
+    lost: lostCountResult.count
+  };
+  const count = (status: string) => statusCounts[status] ?? leads.filter((l) => l.status === status).length;
   return <main className="dashboard">
     <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/analytics">Analytics</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
     <section className="content">
