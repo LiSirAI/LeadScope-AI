@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
 import { validShopDomain, verifyShopifyWebhook } from "@/lib/shopify/security";
-import { getShopifyAccessToken } from "@/lib/shopify/access-token";
 import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
 
 export const runtime = "nodejs";
@@ -10,30 +9,13 @@ export const runtime = "nodejs";
 type OrderPayload = {
   id?: number | string;
   admin_graphql_api_id?: string;
+  name?: string;
+  created_at?: string;
+  updated_at?: string;
+  financial_status?: string | null;
+  total_price?: string | number;
+  currency?: string;
 };
-
-async function loadOrder(shop: string, token: string, orderId: string, version: string) {
-  const response = await fetch(`https://${shop}/admin/api/${version}/graphql.json`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-    body: JSON.stringify({
-      query: "query LeadScopeOrder($id: ID!) { order(id: $id) { id name createdAt updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount currencyCode } } } }",
-      variables: { id: orderId }
-    }),
-    cache: "no-store",
-    // Shopify expects HTTPS webhook responses within five seconds. Keep the upstream
-    // Admin API call bounded so a slow Shopify query fails quickly and can be retried
-    // instead of holding the webhook request open for 15 seconds.
-    signal: AbortSignal.timeout(3000)
-  });
-  if (!response.ok) throw new Error("Shopify order query failed");
-  const json = await response.json() as {
-    data?: { order?: { id: string; name: string; createdAt: string; updatedAt: string; displayFinancialStatus: string; totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } } | null };
-    errors?: unknown[];
-  };
-  if (json.errors?.length) throw new Error("Shopify GraphQL returned errors");
-  return json.data?.order ?? null;
-}
 
 export async function POST(request: NextRequest) {
   const secret = process.env.SHOPIFY_API_SECRET;
@@ -132,36 +114,42 @@ export async function POST(request: NextRequest) {
     } else if (topic === "orders/create" || topic === "orders/updated") {
       if (!installation) throw new Error("No active Shopify installation found");
       const orderPayload = payload as OrderPayload;
-      const orderId = orderPayload.admin_graphql_api_id || (orderPayload.id ? `gid://shopify/Order/${orderPayload.id}` : "");
-      if (!orderId) throw new Error("Order ID missing");
-      const token = await getShopifyAccessToken(installation.id);
-      const order = await loadOrder(shop, token, orderId, installation.api_version);
-      if (order) {
-        // Atomically serialize the order upsert and monthly quota charge.
-        // Concurrent webhook deliveries for the same order are therefore charged once.
-        const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
-          p_tenant_id: installation.tenant_id,
-          p_shop_domain: shop,
-          p_shopify_order_gid: order.id,
-          p_order_name: order.name,
-          p_currency: order.totalPriceSet.shopMoney.currencyCode,
-          p_total_amount: Number(order.totalPriceSet.shopMoney.amount),
-          p_financial_status: order.displayFinancialStatus,
-          p_created_at_shopify: order.createdAt,
-          p_updated_at_shopify: order.updatedAt
-        });
-        if (error?.code === "54000") {
-          const { error: receiptError } = await admin.from("shopify_webhook_events")
-            .update({ processing_status: "ignored", processed_at: new Date().toISOString(), processing_started_at: null })
-            .eq("shop_domain", shop).eq("delivery_id", deliveryId);
-          if (receiptError) throw receiptError;
-          return NextResponse.json({ received: true, quotaLimitReached: true });
-        }
-        if (error) throw new Error("Shopify order could not be saved or its quota checked safely.");
-        const { error: syncError } = await admin.from("shopify_installations")
-          .update({ last_order_sync_at: new Date().toISOString() }).eq("id", installation.id);
-        if (syncError) throw syncError;
+      const orderId = orderPayload.admin_graphql_api_id ||
+        (orderPayload.id ? `gid://shopify/Order/${orderPayload.id}` : "");
+      const amount = Number(orderPayload.total_price);
+      const currency = (orderPayload.currency || "").toUpperCase();
+      if (!/^gid:\/\/shopify\/Order\/\\d+$/.test(orderId) ||
+          typeof orderPayload.name !== "string" || !orderPayload.name ||
+          typeof orderPayload.created_at !== "string" || !Number.isFinite(Date.parse(orderPayload.created_at)) ||
+          typeof orderPayload.updated_at !== "string" || !Number.isFinite(Date.parse(orderPayload.updated_at)) ||
+          !Number.isFinite(amount) || amount < 0 || !/^[A-Z]{3}$/.test(currency)) {
+        throw new Error("Shopify order webhook is missing required order fields");
       }
+      // Shopify signs the complete order resource in the webhook body. Persist
+      // only the minimum order fields needed for analytics; this avoids an extra
+      // Admin API request and keeps webhook handling within Shopify's response window.
+      const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
+        p_tenant_id: installation.tenant_id,
+        p_shop_domain: shop,
+        p_shopify_order_gid: orderId,
+        p_order_name: orderPayload.name,
+        p_currency: currency,
+        p_total_amount: amount,
+        p_financial_status: (orderPayload.financial_status || "").toUpperCase() || null,
+        p_created_at_shopify: orderPayload.created_at,
+        p_updated_at_shopify: orderPayload.updated_at
+      });
+      if (error?.code === "54000") {
+        const { error: receiptError } = await admin.from("shopify_webhook_events")
+          .update({ processing_status: "ignored", processed_at: new Date().toISOString(), processing_started_at: null })
+          .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+        if (receiptError) throw receiptError;
+        return NextResponse.json({ received: true, quotaLimitReached: true });
+      }
+      if (error) throw new Error("Shopify order could not be saved or its quota checked safely.");
+      const { error: syncError } = await admin.from("shopify_installations")
+        .update({ last_order_sync_at: new Date().toISOString() }).eq("id", installation.id);
+      if (syncError) throw syncError;
     } else if (topic === "customers/data_request" || topic === "customers/redact") {
       // LeadScope deliberately does not fetch or persist Shopify customer PII.
     } else {
