@@ -20,7 +20,7 @@ async function loadOrder(shop: string, token: string, orderId: string, version: 
       variables: { id: orderId }
     }),
     cache: "no-store",
-    signal: AbortSignal.timeout(15000)
+    // Shopify expects HTTPS webhook responses within five seconds. Keep the upstream\n    // Admin API call bounded so a slow Shopify query fails quickly and can be retried\n    // instead of holding the webhook request open for 15 seconds.\n    signal: AbortSignal.timeout(3000)
   });
   if (!response.ok) throw new Error("Shopify order query failed");
   const json = await response.json() as {
