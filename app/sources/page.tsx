@@ -125,6 +125,8 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <section className="setup-card tracking-overview">
           <h2>{translate(locale,"trackingControls")}</h2>
           <p className="muted">After a website is registered, its card below displays the installation snippet, consent requirements, current tracking status, and Enable/Disable control.</p>
+          {!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.LEADSCOPE_RATE_LIMIT_SECRET ? <p className="notice">Website event collection is fail-closed until SUPABASE_SERVICE_ROLE_KEY and LEADSCOPE_RATE_LIMIT_SECRET are configured on the server.</p> : null}
+          {!process.env.TURNSTILE_SECRET_KEY || !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? <p className="notice">Public lead capture remains disabled until both Cloudflare Turnstile keys are configured.</p> : null}
           <nav className="tracking-overview-steps" aria-label="Website tracking setup steps"><Link className="tracking-step-link" href="#add-website">1. Add website <span>↓</span></Link><Link className="tracking-step-link" href="#install-code">2. Copy install code <span>↓</span></Link><Link className="tracking-step-link" href="#connect-consent">3. Connect consent <span>↓</span></Link><Link className="tracking-step-link" href="#tracking-control">4. Enable tracking <span>↓</span></Link></nav>
         </section>
 
