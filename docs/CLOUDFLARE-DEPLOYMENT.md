@@ -38,6 +38,7 @@ Add these in **Worker → Settings → Build → Build variables and secrets**. 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `NEXT_PUBLIC_SITE_URL`
+- `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public key rendered by the browser)
 
 If a build-time static generation step requires another variable, add only the exact variable required by the build. Do not put production service-role, payment or provider secrets into build variables unless a build step demonstrably needs them.
 
