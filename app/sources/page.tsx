@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
 import SourceSetupTools from "@/app/sources/source-tools";
+import ShopifySync from "@/app/sources/shopify-sync";
 
 type Membership = { tenant_id: string; role: string };
 type Tenant = { id: string; name: string; created_at: string };
@@ -84,7 +85,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <div className="user-area">
           <Link href="/">Dashboard</Link>
           <Link href="/analytics">Analytics</Link>
-          <Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link>
+          <Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">Sign out</button>
@@ -123,7 +124,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
             <label>Shopify domain<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
             <button className="primary" type="submit">Connect Shopify ↗</button>
           </form>
-          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p></article>)}</div>}
+          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/></article>)}</div>}
           <p className="fineprint">Shopify Dev Dashboard credentials and an encryption key must be configured on the server before connecting. Public App Store release also requires Shopify review and any required protected-customer-data approval.</p>
         </section>
 
