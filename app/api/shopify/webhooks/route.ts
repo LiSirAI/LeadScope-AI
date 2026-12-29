@@ -100,7 +100,11 @@ export async function POST(request: NextRequest) {
       if (result.errors?.length) throw new Error("Shopify subscription status query returned errors");
       const active = result.data?.currentAppInstallation?.activeSubscriptions?.[0];
       if (!active) {
-        await admin.from("shopify_billing_subscriptions").update({ status: "cancelled", confirmation_url: null, updated_at: new Date().toISOString() }).eq("shop_domain", shop);
+        const subscriptionPayload = payload.app_subscription as { status?: string } | undefined;
+        const rawStatus = String(subscriptionPayload?.status || payload.status || "cancelled").toLowerCase();
+        const finalStatus = rawStatus === "declined" ? "declined" : rawStatus === "expired" ? "expired" : "cancelled";
+        const { error } = await admin.from("shopify_billing_subscriptions").update({ status: finalStatus, confirmation_url: null, updated_at: new Date().toISOString() }).eq("shop_domain", shop);
+        if (error) throw error;
       } else {
         const { data: currentPlan } = await admin.from("shopify_billing_subscriptions").select("plan_key").eq("shop_domain", shop).maybeSingle();
         const inferredPlan = active.name.toLowerCase().includes("scale") ? "scale" : active.name.toLowerCase().includes("growth") ? "growth" : currentPlan?.plan_key || "starter";
