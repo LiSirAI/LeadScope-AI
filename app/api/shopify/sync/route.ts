@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
   const { data: member } = await supabase.from("tenant_members").select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
   if (!member || !["owner","admin"].includes(member.role)) return NextResponse.json({ error: "Workspace permission denied." }, { status: 403 });
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Shopify server integration is not configured." }, { status: 503 });
   const admin = createAdminClient();
   const { data: installation } = await admin.from("shopify_installations")
     .select("tenant_id,shop_domain,encrypted_access_token,api_version,status")
