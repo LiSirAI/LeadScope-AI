@@ -41,6 +41,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
       <button className="ghost-button" disabled={busy} onClick={() => subscribe("growth")}>Growth</button>
       <button className="ghost-button" disabled={busy} onClick={() => subscribe("scale")}>Scale</button>
     </div>
+    {status === "active" && <button className="ghost-button" type="button" disabled={busy} onClick={cancel}>Cancel Shopify plan</button>}
     {busy && <p className="fineprint">Waiting for Shopify approval…</p>}
     {error && <p className="notice error">{error}</p>}
   </div>;
