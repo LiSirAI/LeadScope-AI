@@ -1,6 +1,6 @@
 # LeadScope AI production setup checklist
 
-This repository contains the SaaS foundation and website tracking/CRM code. It is **not yet a Shopify App Store-ready application**. Shopify OAuth, embedded App Bridge UI, order webhooks, billing, privacy webhooks, and App Store review preparation are still separate implementation work.
+This repository contains the SaaS foundation, website tracking/CRM, Shopify OAuth and order-sync integration, Stripe subscription billing, team access controls, and privacy webhook handlers. It is **not yet a Shopify App Store-ready application**; external credentials, merchant approval, App Bridge integration where required, policy review, and live testing remain release prerequisites.
 
 ## Required Netlify environment variables
 
@@ -33,6 +33,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 5. `supabase/phase6_database_hardening.sql`
 6. `supabase/phase7_active_session_time.sql`
 7. `supabase/phase8_consent_withdrawal.sql`\n8. `supabase/phase9_commercial_shopify_team.sql`
+9. `supabase/phase10_ai_insight_throttle.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
@@ -51,4 +52,6 @@ Create a Turnstile widget and set both Turnstile variables above. Add each merch
 - After changing server environment variables, redeploy the site. Production deployment may remain paused while the Netlify team's operational-credit limit is exhausted.
 - Before enabling tracking on a real website, connect both Accept and Reject actions to its actual consent manager and update the website's privacy/cookie disclosures. The tracking script does not itself make a site GDPR/ePrivacy compliant.
 - Do not use this product to collect health records, insurance application details, payment-card data, or sensitive gambling/customer information.
-- Before Shopify release, implement and test Shopify OAuth, HMAC verification, webhook idempotency, uninstall cleanup, customer data request/redact and shop redact webhooks, least-privilege scopes, billing, protected customer data requirements, embedded app UX, and the App Store review process.
+- Before Shopify release, configure the Shopify Dev Dashboard, test OAuth install/uninstall and all privacy/order webhooks on a development store, validate the embedded app experience if required by the selected distribution model, complete protected customer data review, and pass Shopify App Store review.
+- Before accepting payments, configure Stripe recurring prices and webhook signing secret, then test checkout, renewal, failed payment, cancellation, and customer portal flows in Stripe test mode.
+- Invite links are bearer credentials: share them only with the intended email address. They expire after seven days and are bound to the invited email when accepted.
