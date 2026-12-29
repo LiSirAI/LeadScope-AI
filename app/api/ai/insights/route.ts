@@ -68,6 +68,14 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
+  const { data: slotAvailable, error: throttleError } = await supabase.rpc("consume_ai_insight_slot");
+  if (throttleError) {
+    return NextResponse.json({ error: "AI request protection is temporarily unavailable." }, { status: 503 });
+  }
+  if (!slotAvailable) {
+    return NextResponse.json({ error: "Please wait at least 60 seconds between AI insight requests." }, { status: 429 });
+  }
+
   const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
   const prompt = [
     "You are LeadScope AI, a cautious business analytics assistant.",
