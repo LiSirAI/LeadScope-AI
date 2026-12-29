@@ -55,19 +55,19 @@ export default async function PrivacyPage({
       {params.visitor_erased && <p className="notice success">Visitor history erased.</p>}
       {storeError && <p className="notice error">Could not load website retention settings: {storeError.message}. Check the Supabase connection and workspace permissions.</p>}
       <section className="source-section">
-        <div className="section-heading"><h2>Analytics retention</h2><span className="count-pill">{stores.length} websites</span></div>
+        <div className="section-heading"><h2>{translate(locale,"analyticsRetention")}</h2><span className="count-pill">{stores.length} websites</span></div>
         <p className="fineprint">Default retention is 180 days. Choose 30–730 days for each website. Expired events, sessions and visitor identifiers are removed only when the scheduled purge function runs.</p>
         {stores.map((store) => <article className="setup-card" key={store.id}>
           <div className="section-heading"><div><h3>{store.name}</h3><p className="muted">{store.domain ?? "No domain"}</p></div><span className="status-pill">{store.analytics_retention_days} days</span></div>
           <form action={setStoreAnalyticsRetention} className="tracking-toggle">
             <input type="hidden" name="store_id" value={store.id}/>
             <label>Keep analytics data<select name="retention_days" defaultValue={String(store.analytics_retention_days)}><option value="30">30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="180">180 days</option><option value="365">365 days</option><option value="730">730 days</option></select></label>
-            <button className="ghost-button">Save retention</button>
+            <button className="ghost-button">{translate(locale,"saveRetention")}</button>
           </form>
         </article>)}
       </section>
       <section className="source-section">
-        <div className="section-heading"><h2>Visitor data</h2><span className="count-pill">Latest {visitors.length} · max 100</span></div>
+        <div className="section-heading"><h2>{translate(locale,"visitorData")}</h2><span className="count-pill">Latest {visitors.length} · max 100</span></div>
         <p className="fineprint">Erasing a visitor deletes that visitor record and cascades to its sessions and events. When a visitor withdraws tracking consent through your connected cookie banner, the tracker also sends a session-verified server-side deletion request; if the browser is offline, the configured retention schedule remains the fallback. Any CRM lead remains, but its visitor/session links are cleared. Contact consent is separate, so erase lead personal data separately from Leads &amp; CRM.</p>
         {visitorError && <p className="notice error">Could not load visitor records: {visitorError.message}</p>}
         {!visitors.length ? <div className="empty-state"><p className="muted">No visitor records found for this workspace.</p></div> :
@@ -78,7 +78,7 @@ export default async function PrivacyPage({
               <input type="hidden" name="store_id" value={visitor.store_id}/>
               <input type="hidden" name="visitor_id" value={visitor.id}/>
               <label className="fineprint"><input type="checkbox" name="confirm" value="erase" required/> Confirm permanent erasure of this visitor history.</label>
-              <button className="ghost-button" type="submit">Erase visitor data</button>
+              <button className="ghost-button" type="submit">{translate(locale,"eraseVisitorData")}</button>
             </form>
           </article>)}</div>}
       </section>
