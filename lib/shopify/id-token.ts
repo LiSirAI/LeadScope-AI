@@ -72,7 +72,7 @@ export function verifyShopifyIdToken(
   } catch {
     return null;
   }
-  if (destination.protocol !== "https:" || destination.origin !== dest ||
+  if (destination.protocol !== "https:" || destination.port !== "" || destination.username !== "" || destination.password !== "" || destination.origin !== dest ||
       !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(destination.hostname) || iss !== dest + "/admin") return null;
 
   return {
