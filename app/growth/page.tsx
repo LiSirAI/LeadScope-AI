@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { signOut } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 import CampaignBuilder from "./campaign-builder";
@@ -45,7 +46,16 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   const leads = leadCount.count ?? 0;
   const orders = orderCount.count ?? 0;
   const campaignStores = (storeResult.data ?? []).map((store) => ({ id: store.id, name: store.name }));
-  const hasShopify = (storeResult.data ?? []).some((store) => store.platform === "shopify");
+  // Shopify OAuth connections live in shopify_installations, not in the
+  // website tracking sources table. Check the authoritative installation
+  // table so the growth recommendations do not falsely claim Shopify is absent.
+  let hasShopify = false;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const admin = createAdminClient();
+    const { data: installations } = await admin.from("shopify_installations")
+      .select("shop_domain").eq("tenant_id", tenantId).eq("status", "active").limit(1);
+    hasShopify = Boolean(installations?.length);
+  }
   const sourceRows = (sessionRows.data ?? []) as SessionRow[];
   const orderData = (orderRows.data ?? []) as OrderRow[];
   const attributedLeads = (leadAttributionRows.data ?? []) as LeadAttributionRow[];
