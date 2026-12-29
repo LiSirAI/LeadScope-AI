@@ -32,7 +32,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const myRole = memberships.find((m) => m.tenant_id === tenantId)?.role || "member";
   const canManage = ["owner","admin"].includes(myRole);
   const [{ data: subscriptionRow }, { data: usageRows }, { data: shopifyBillingRows }] = await Promise.all([
-    supabase.from("workspace_subscriptions").select("plan_key,status,current_period_end,stripe_customer_id,cancel_at_period_end").eq("tenant_id", tenantId).maybeSingle(),
+    supabase.from("workspace_subscriptions").select("plan_key,status,current_period_end,cancel_at_period_end").eq("tenant_id", tenantId).maybeSingle(),
     supabase.from("workspace_usage_monthly").select("metric_key,quantity").eq("tenant_id", tenantId).eq("period_start", new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10)),
     supabase.from("shopify_billing_subscriptions").select("plan_key,status").eq("tenant_id", tenantId)
   ]);
