@@ -29,6 +29,7 @@ type SourcesProps = {
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
   const params = await searchParams;
   const locale = await getLocale();
+  const shopifyConfigured = Boolean(process.env.SHOPIFY_API_KEY && process.env.SHOPIFY_API_SECRET && process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -146,10 +147,11 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <p className="muted">Connect a merchant store using Shopify OAuth. LeadScope requests the read_orders scope and stores only order totals, currency, dates and financial status—not customer names, email addresses or delivery addresses.</p>
           <p className="notice">Developer preview only: this standalone flow is for controlled test-store integration. A public Shopify App Store release still needs Shopify-initiated installation, embedded App Bridge/session-token authentication and a no-manual-domain install flow.</p>
           <p className="fineprint">One active Shopify store is supported per LeadScope workspace. Use a separate workspace for each additional store.</p>
+          {!shopifyConfigured && <p className="notice">Shopify OAuth is disabled until the server API key, app secret, token encryption key and Supabase service key are configured.</p>}
           <form action="/api/shopify/install" method="get" className="form">
             <label>{translate(locale,"workspace")}<select name="workspace" required defaultValue={tenants[0]?.id}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
             <label>{translate(locale,"shopifyDomain")}<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
-            <button className="primary" type="submit">{translate(locale,"connectShopifyButton")} ↗</button>
+            <button className="primary" type="submit" disabled={!shopifyConfigured}>{translate(locale,"connectShopifyButton")} ↗</button>
           </form>
           {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(process.env.SHOPIFY_APP_HANDLE && process.env.SUPABASE_SERVICE_ROLE_KEY)} partnerConfigured={Boolean(process.env.SHOPIFY_PARTNER_ID && process.env.SHOPIFY_APP_GID && process.env.SHOPIFY_PARTNER_API_TOKEN)}/></article>)}</div>}
           <p className="fineprint">Shopify Dev Dashboard credentials and an encryption key must be configured on the server before connecting. Public App Store release also requires Shopify review and any required protected-customer-data approval.</p>
