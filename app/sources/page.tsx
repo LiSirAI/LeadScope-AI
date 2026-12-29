@@ -30,6 +30,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
   const params = await searchParams;
   const locale = await getLocale();
   const shopifyConfigured = Boolean(process.env.SHOPIFY_API_KEY && process.env.SHOPIFY_API_SECRET && process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const trackerBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://leadscope-ai.136515088.workers.dev").replace(/\\/+$/, "");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -244,7 +245,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <span>Public source ID</span>
                     <code>{store.public_key}</code>
                   </div>
-                  <SourceSetupTools publicKey={store.public_key} />
+                  <SourceSetupTools publicKey={store.public_key} trackerBaseUrl={trackerBaseUrl} />
                   <div className="consent-setup">
                     <h4>Customer enquiry form integration</h4>
                     <p className="muted">Use this example with your own website form. It submits a lead after the visitor explicitly agrees to be contacted. Tracking consent is separate and optional; visitor IDs are attached only when tracking consent was granted. Replace the sample form fields and connect this handler to your actual form.</p>
