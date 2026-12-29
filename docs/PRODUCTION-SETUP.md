@@ -37,7 +37,7 @@ The lead-capture and tracking endpoints fail closed with HTTP 503 until the serv
 
 ## Database migrations and retention
 
-The connected Supabase project has already received the Phase 2, 3, 5, 6, 7, 8, 9, 10 and 11 database changes, and the retention cron job is active. **Do not paste these migrations into the existing production project again just because this document is being read.** The SQL files are kept in `supabase/` for version control and fresh-environment recovery.
+The connected Supabase project has already received the Phase 2, 3, 5, 6, 7, 8, 9, 10, 11 and 12 database changes, and the retention cron job is active. **Do not paste these migrations into the existing production project again just because this document is being read.** The SQL files are kept in `supabase/` for version control and fresh-environment recovery.
 
 For a new Supabase project, apply the migrations in dependency order after reviewing the schema and project settings:
 
@@ -50,7 +50,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 7. `supabase/phase8_consent_withdrawal.sql`
 8. `supabase/phase9_commercial_shopify_team.sql`
 9. `supabase/phase10_ai_insight_throttle.sql`
-10. `supabase/phase11_shopify_app_billing.sql`
+10. `supabase/phase11_shopify_app_billing.sql`\n11. `supabase/phase12_shopify_app_pricing.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
@@ -68,7 +68,7 @@ Shopify store connection, OAuth, order sync and webhook processing are implement
 
 ## Shopify App Store billing
 
-For a new public app, configure **Shopify App Pricing** in the Partner Dashboard listing; Shopify hosts the plan selection page and handles charges. The Sources page redirects merchants to that hosted plan page. LeadScope checks the canonical active plan through the Partner API `activeSubscription` query and uses `appSubscriptionCancel` for deferred cancellation. Create a Partner API client with Manage apps and View financials permissions, then configure the Partner ID, app GID, client token and exact plan handles above. The Partner API active-subscription query works only for public apps, so a live status test requires the app to be set up as a public app and the plans configured in Partner Dashboard. Do not use the legacy Admin API `appSubscriptionCreate` flow for a new public listing. Shopify-native subscription state is stored per connected shop and is used by the Shopify order-sync quota.
+For a new public app, configure **Shopify App Pricing** plans in the Partner Dashboard listing; Shopify hosts the plan selection page and handles charges. Configure each plan's welcome link as `https://YOUR_APP_HOST/api/shopify/billing/return`; Shopify appends the `shop` and `plan_handle` parameters. The Sources page redirects merchants to the hosted plan page. LeadScope checks the canonical active plan through the Partner API `activeSubscription` query and uses the Partner API `appSubscriptionCancel` mutation for deferred cancellation. Create a Partner API client with Manage apps and View financials permissions, then configure the Partner ID, app GID, client token, app handle and exact plan handles above. The Partner API active-subscription query works only for public apps, so a live status test requires the app to be set up as a public app and the plans configured in Partner Dashboard. Do not use the legacy Admin API `appSubscriptionCreate` flow for a new public listing. Shopify-native subscription state is stored per connected shop and is used by the Shopify order-sync quota.
 
 ## Stripe billing
 
