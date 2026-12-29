@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
   try { event = JSON.parse(raw) as StripeEvent; } catch { return NextResponse.json({ error: "Invalid event JSON." }, { status: 400 }); }
   if (!event.id || !event.type || !event.data?.object) return NextResponse.json({ error: "Invalid Stripe event." }, { status: 400 });
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Billing storage is not configured." }, { status: 500 });
   const admin = createAdminClient();
   const { error: insertError } = await admin.from("stripe_webhook_events").insert({ event_id: event.id, event_type: event.type });
   if (insertError?.code === "23505") {
