@@ -103,3 +103,20 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 .shopify-sync-control{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .shopify-sync-control .fineprint{margin:0}
 @media(max-width:720px){.plan-grid{grid-template-columns:1fr}.usage-grid{grid-template-columns:1fr}.global-language-switcher{right:10px;bottom:10px}.team-actions{align-items:flex-start}.team-actions form{width:100%;flex-wrap:wrap}}
+
+
+/* Growth action center */
+.growth-metrics{margin:24px 0 34px}
+.growth-heading{margin:26px 0 16px;align-items:flex-start}
+.growth-heading h2{margin:0 0 6px}
+.growth-recommendations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.growth-card{padding:22px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.growth-card h2{font-size:19px;line-height:1.35;margin:0}
+.growth-card p{margin:0}
+.growth-card .action-link{margin-top:8px}
+.growth-card-top{width:100%;display:flex;justify-content:space-between;align-items:center}
+.growth-priority{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24}
+.growth-priority.high{color:#fb7185}
+.growth-evidence{font-size:13px;color:#d4e4f8;line-height:1.55}
+.growth-revenue{font-size:clamp(17px,2.4vw,25px)}
+@media(max-width:760px){.growth-recommendations{grid-template-columns:1fr}.growth-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.growth-heading{display:block}.growth-heading .status-pill{display:inline-flex;margin-top:8px}.user-area{flex-wrap:wrap;justify-content:flex-end}}
