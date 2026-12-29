@@ -1,0 +1,58 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getShopifyAccessToken } from "@/lib/shopify/access-token";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function validBearer(request: NextRequest, secret: string) {
+  const header = request.headers.get("authorization") || "";
+  const supplied = header.match(/^Bearer\s+(.+)$/i)?.[1] || "";
+  const left = Buffer.from(supplied);
+  const right = Buffer.from(secret);
+  return left.length === right.length && left.length > 0 && timingSafeEqual(left, right);
+}
+
+/**
+ * Daily maintenance endpoint. Refreshes expiring offline-token pairs before
+ * Shopify's 90-day refresh-token lifetime ends, even for stores that have had
+ * no recent orders or manual syncs.
+ */
+export async function POST(request: NextRequest) {
+  const secret = process.env.LEADSCOPE_CRON_SECRET;
+  if (!secret || secret.length < 32 || !validBearer(request, secret)) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: "Maintenance service is not configured." }, { status: 503 });
+  }
+
+  const admin = createAdminClient();
+  const refreshBefore = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: installations, error } = await admin.from("shopify_installations")
+    .select("id")
+    .eq("status", "active")
+    .not("encrypted_refresh_token", "is", null)
+    .lte("refresh_token_expires_at", refreshBefore)
+    .order("refresh_token_expires_at", { ascending: true })
+    .limit(500);
+
+  if (error) return NextResponse.json({ error: "Shopify token maintenance could not load installations." }, { status: 500 });
+
+  let refreshed = 0;
+  let failed = 0;
+  for (const installation of installations ?? []) {
+    try {
+      await getShopifyAccessToken(installation.id, { forceRefresh: true });
+      refreshed++;
+    } catch {
+      failed++;
+    }
+  }
+
+  return NextResponse.json(
+    { checked: installations?.length ?? 0, refreshed, failed },
+    { status: failed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
+  );
+}
