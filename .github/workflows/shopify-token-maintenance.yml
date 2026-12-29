@@ -28,6 +28,7 @@ jobs:
             exit 0
           fi
       - name: Refresh Shopify offline tokens nearing expiry
+        if: ${{ env.LEADSCOPE_CRON_SECRET != '' }}
         shell: bash
         run: |
           curl --fail-with-body --silent --show-error \
