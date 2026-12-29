@@ -53,6 +53,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify did not return an access token." }, { status: 502 });
   }
 
+  const shopInfoResponse = await fetch(`https://${shop}/admin/api/${process.env.SHOPIFY_API_VERSION || "2026-01"}/graphql.json`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tokenData.access_token },
+    body: JSON.stringify({ query: "query { shop { id myshopifyDomain } }" }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(12000)
+  }).catch(() => null);
+  if (!shopInfoResponse?.ok) {
+    clearState();
+    return NextResponse.json({ error: "Shopify store identity could not be verified." }, { status: 502 });
+  }
+  const shopInfoResult = await shopInfoResponse.json() as { data?: { shop?: { id?: string; myshopifyDomain?: string } } };
+  const shopifyShopGid = shopInfoResult.data?.shop?.id || "";
+  const storeHandle = shopInfoResult.data?.shop?.myshopifyDomain?.replace(/\.myshopify\.com$/i, "") || "";
+  if (!/^gid:\/\/shopify\/Shop\//.test(shopifyShopGid) || storeHandle !== shop.replace(/\.myshopify\.com$/i, "")) {
+    clearState();
+    return NextResponse.json({ error: "Shopify store identity did not match the authorized domain." }, { status: 502 });
+  }
+
   const sessionClient = await createClient();
   const { data: { user } } = await sessionClient.auth.getUser();
   if (!user) {
@@ -85,6 +104,8 @@ export async function GET(request: NextRequest) {
     const { error } = await admin.from("shopify_installations").upsert({
       tenant_id: tenantId,
       shop_domain: shop,
+      shopify_shop_gid: shopifyShopGid,
+      store_handle: storeHandle,
       encrypted_access_token: encryptShopifyToken(tokenData.access_token),
       scopes: (tokenData.scope || "").split(",").map((scope) => scope.trim()).filter(Boolean),
       api_version: process.env.SHOPIFY_API_VERSION || "2026-01",
