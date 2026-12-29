@@ -50,12 +50,17 @@ export async function POST(request: NextRequest) {
     if (result.errors?.length || !result.data?.orders) return NextResponse.json({ error: "Shopify returned an invalid order response." }, { status: 502 });
 
     for (const edge of result.data.orders.edges) {
-      const { data: allowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
-        p_tenant_id: tenantId, p_metric_key: "shopify_orders_synced", p_quantity: 1
-      });
-      if (quotaError) return NextResponse.json({ error: "Workspace usage quota could not be checked." }, { status: 503 });
-      if (!allowed) { quotaReached = true; break; }
       const order = edge.node;
+      const { data: existingOrder, error: existingError } = await admin.from("shopify_orders")
+        .select("id").eq("shop_domain", shop).eq("shopify_order_gid", order.id).maybeSingle();
+      if (existingError) return NextResponse.json({ error: "Existing Shopify order could not be checked." }, { status: 500 });
+      if (!existingOrder) {
+        const { data: allowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
+          p_tenant_id: tenantId, p_metric_key: "shopify_orders_synced", p_quantity: 1
+        });
+        if (quotaError) return NextResponse.json({ error: "Workspace usage quota could not be checked." }, { status: 503 });
+        if (!allowed) { quotaReached = true; break; }
+      }
       const { error } = await admin.from("shopify_orders").upsert({
         tenant_id: tenantId, shop_domain: shop, shopify_order_gid: order.id,
         order_name: order.name, currency: order.totalPriceSet.shopMoney.currencyCode,
