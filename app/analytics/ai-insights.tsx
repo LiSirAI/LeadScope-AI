@@ -6,7 +6,7 @@ type Language = "en" | "de" | "zh";
 type Result = {
   error?: string;
   code?: string;
-  metrics?: { sessions: number; events: number; leads: number; conversions: number; period: string };
+  metrics?: { sessions: number; events: number; leads: number; conversions: number; shopifyOrders?: number; period: string };
   insight?: string;
   model?: string;
   generatedAt?: string;
@@ -91,7 +91,7 @@ export default function AiInsights({ workspaceId, initialLocale = "en" }: { work
           {loading ? labels.loading : labels.generate}
         </button>
       </div>
-      {result?.metrics && <p className="fineprint">{labels.window}: {result.metrics.period} · {result.metrics.sessions} sessions · {result.metrics.events} events · {result.metrics.leads} leads · {result.metrics.conversions} conversions</p>}
+      {result?.metrics && <p className="fineprint">{labels.window}: {result.metrics.period} · {result.metrics.sessions} sessions · {result.metrics.events} events · {result.metrics.leads} leads · {result.metrics.conversions} conversions · {result.metrics.shopifyOrders ?? 0} Shopify orders</p>}
       {result?.error && <p className={result.code === "AI_NOT_CONFIGURED" ? "notice" : "notice error"}>{result.code === "AI_NOT_CONFIGURED" ? labels.notConfigured : result.error}</p>}
       {result?.insight && <article className="signal-card"><p className="fineprint">Model: {result.model} · Generated: {result.generatedAt ? new Date(result.generatedAt).toLocaleString() : "just now"}</p><div className="ai-insight-text">{result.insight}</div></article>}
     </section>
