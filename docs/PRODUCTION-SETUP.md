@@ -11,7 +11,8 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | Supabase publishable key |
 | `NEXT_PUBLIC_SITE_URL` | Public | Deployed LeadScope app URL |
-| `OPENAI_API_KEY` | Secret, optional until AI is enabled | Server-only key for on-demand aggregate AI insights |\n| `OPENAI_MODEL` | Server setting, optional | OpenAI model name; defaults to `gpt-4.1-mini` |
+| `OPENAI_API_KEY` | Secret, optional until AI is enabled | Server-only key for on-demand aggregate AI insights |
+| `OPENAI_MODEL` | Server setting, optional | OpenAI model name; defaults to `gpt-4.1-mini` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret | Server-only access for protected ingestion RPCs |
 | `LEADSCOPE_RATE_LIMIT_SECRET` | Secret | Random secret of at least 32 characters used to HMAC client IPs |
 | `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile server verification key |
