@@ -268,16 +268,16 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
         <form method="get" className="workspace-filter"><label htmlFor="workspace">{translate(locale,"workspace")}</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select><button className="ghost-button" type="submit">{translate(locale,"viewWorkspace")}</button></form>
         {queryError && <p className="notice error">Some analytics data could not be loaded: {queryError.message}</p>}
         <div className="metrics-grid">
-          <Metric label="Visitors" value={visitorResult.count ?? 0} note="All-time consented anonymous visitors" />
-          <Metric label="Sessions" value={sessionTotal} note="All-time recorded visits" />
-          <Metric label="Avg. active time" value={averageActiveTime} note="Per session · last 14 days" />
-          <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
-          <Metric label="Leads" value={leadTotal} note="All-time saved business enquiries" />
-          <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
-          <Metric label="Shopify orders" value={shopifyOrderTotal} note="Orders imported from connected stores" />
-          <Metric label="Conversions / sessions" value={conversionRate} note="Recorded conversions divided by all-time sessions; not unique-converter rate" />
-          <Metric label="Recorded revenue" value={revenueSummary} note="CRM conversion values; currencies shown separately" />
-          <Metric label="Paid Shopify order value" value={shopifyPaidSummary} note="Gross totals of orders with PAID status; currencies shown separately" />
+          <Metric label={translate(locale,"visitors")} value={visitorResult.count ?? 0} note="All-time consented anonymous visitors" />
+          <Metric label={translate(locale,"sessions")} value={sessionTotal} note="All-time recorded visits" />
+          <Metric label={translate(locale,"avgActive")} value={averageActiveTime} note="Per session · last 14 days" />
+          <Metric label={translate(locale,"events")} value={eventCountResult.count ?? 0} note="All-time recorded website events" />
+          <Metric label={translate(locale,"leads")} value={leadTotal} note="All-time saved business enquiries" />
+          <Metric label={translate(locale,"conversions")} value={conversionTotal} note="Recorded business outcomes" />
+          <Metric label={translate(locale,"shopifyOrders")} value={shopifyOrderTotal} note="Orders imported from connected stores" />
+          <Metric label={translate(locale,"conversionsPerSessions")} value={conversionRate} note="Recorded conversions divided by all-time sessions; not unique-converter rate" />
+          <Metric label={translate(locale,"recordedRevenue")} value={revenueSummary} note="CRM conversion values; currencies shown separately" />
+          <Metric label={translate(locale,"paidShopifyValue")} value={shopifyPaidSummary} note="Gross totals of orders with PAID status; currencies shown separately" />
         </div>
         <section className="analytics-panel">
           <div className="section-heading"><h2>{translate(locale,"performanceSignals")}</h2><span className="count-pill">Rule-based · 14 days + CRM</span></div>
