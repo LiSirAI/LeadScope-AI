@@ -265,7 +265,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
             ))}
           </div>
         </section>
-        <AiInsights workspaceId={tenantId} />
+        <AiInsights workspaceId={tenantId} initialLocale={locale} />
         <section className="analytics-panel">
           <div className="section-heading"><h2>Traffic trend</h2><span className="count-pill">Last 14 days</span></div>
           <div className="chart-panel"><div className="chart-summary"><strong>{sessions.length.toLocaleString("en-US")}</strong><span>sessions in the displayed period</span></div>{sessions.length ? <TrendChart rows={trendRows} /> : <p className="muted analytics-empty">No sessions recorded in this period yet. Once the tracker receives consented website visits, the trend will appear here.</p>}</div>
