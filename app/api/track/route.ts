@@ -99,6 +99,26 @@ export async function POST(request: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
+  const { data: store, error: storeError } = await supabase.from("stores").select("id,tenant_id")
+    .eq("public_key", siteKey).eq("platform", "website").maybeSingle();
+  if (storeError || !store) return NextResponse.json({ error: "Unknown tracking source." }, { status: 404, headers });
+  if (eventType !== "heartbeat") {
+    const { data: eventAllowed, error: eventQuotaError } = await supabase.rpc("consume_workspace_usage", {
+      p_tenant_id: store.tenant_id, p_metric_key: "tracked_events", p_quantity: 1
+    });
+    if (eventQuotaError || !eventAllowed) return NextResponse.json({ error: "Workspace event quota reached or unavailable." }, { status: eventQuotaError ? 503 : 429, headers });
+  }
+  if (eventType === "page_view") {
+    const { data: existingSession } = await supabase.from("sessions").select("id")
+      .eq("id", sessionId).eq("store_id", store.id).maybeSingle();
+    if (!existingSession) {
+      const { data: sessionAllowed, error: sessionQuotaError } = await supabase.rpc("consume_workspace_usage", {
+        p_tenant_id: store.tenant_id, p_metric_key: "tracked_sessions", p_quantity: 1
+      });
+      if (sessionQuotaError || !sessionAllowed) return NextResponse.json({ error: "Workspace session quota reached or unavailable." }, { status: sessionQuotaError ? 503 : 429, headers });
+    }
+  }
+
   const { data, error } = await supabase.rpc("ingest_website_event", {
     p_public_key: siteKey,
     p_anonymous_id: anonymousId,
