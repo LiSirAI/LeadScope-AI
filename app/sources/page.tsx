@@ -102,7 +102,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           Register a website, then use its tracking code and tracking switch below. Adding a website does not start collection automatically.
         </p>
         <section className="setup-card tracking-overview">
-          <h2>Tracking installation &amp; controls</h2>
+          <h2>{translate(locale,"trackingControls")}</h2>
           <p className="muted">After a website is registered, its card below displays the installation snippet, consent requirements, current tracking status, and Enable/Disable control.</p>
           <nav className="tracking-overview-steps" aria-label="Website tracking setup steps"><Link className="tracking-step-link" href="#add-website">1. Add website <span>↓</span></Link><Link className="tracking-step-link" href="#install-code">2. Copy install code <span>↓</span></Link><Link className="tracking-step-link" href="#connect-consent">3. Connect consent <span>↓</span></Link><Link className="tracking-step-link" href="#tracking-control">4. Enable tracking <span>↓</span></Link></nav>
         </section>
@@ -138,7 +138,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           </section>
         ) : (
           <section className="setup-card" id="add-website">
-            <h2>Add a website</h2>
+            <h2>{translate(locale,"addWebsite")}</h2>
             <p className="muted">
               Enter the website name and domain, for example example.com.
             </p>
@@ -168,7 +168,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
         <section className="source-section">
           <div className="section-heading">
-            <h2>Registered websites</h2>
+            <h2>{translate(locale,"registeredWebsites")}</h2>
             <span className="count-pill">{stores.length}</span>
           </div>
 
