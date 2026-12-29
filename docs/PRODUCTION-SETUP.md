@@ -64,6 +64,12 @@ The existing project runs the daily retention job named `leadscope-analytics-ret
 
 The Analytics page includes an on-demand AI report in English, German, or Simplified Chinese. It sends only aggregate session, event, lead, conversion and Shopify order counts; it does not send contact details or message contents. AI reports remain unavailable until the server-only `OPENAI_API_KEY` is configured. A per-user database throttle limits report requests to one per 60 seconds. Never expose the API key with a `NEXT_PUBLIC_` prefix.
 
+## Growth center and AI marketing content
+
+The Growth page combines observed workspace metrics, evidence-based action prompts and a UTM campaign-link builder. Campaign records use the existing `campaigns` table and are created through the authenticated server action; the database insert policy restricts writes to owner, admin and sales members and verifies that the store belongs to the same workspace. UTM links are attribution aids, not an ad network or a guarantee of traffic.
+
+The AI marketing studio can draft product descriptions, SEO metadata, organic social posts and permission-based marketing emails in English, German or Simplified Chinese. It uses only the merchant-supplied product brief and does not send customer records to the model. Configure the server-only `OPENAI_API_KEY` to enable it. Requests require an authenticated workspace member, use the existing per-user 60-second AI throttle and consume one `ai_reports` quota unit. The merchant must fact-check drafts and comply with each channel's advertising, consumer-protection and consent rules before publishing or sending. The email generator does not send email or manage consent lists.
+
 ## Shopify integration
 
 The Sources page currently exposes a developer-preview OAuth authorization-code flow for a `*.myshopify.com` domain. This is a standalone integration path for controlled development-store testing, not the public App Store installation experience. Configure this exact callback URL in the Shopify Dev Dashboard: `https://YOUR_APP_HOST/api/shopify/callback`. Configure the webhook destination as `https://YOUR_APP_HOST/api/shopify/webhooks`. Generate a random 32-byte encryption key and base64-encode it for `SHOPIFY_TOKEN_ENCRYPTION_KEY`; the app encrypts offline access tokens with AES-256-GCM before storing them.
