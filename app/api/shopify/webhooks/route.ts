@@ -115,33 +115,25 @@ export async function POST(request: NextRequest) {
       const token = decryptShopifyToken(installation.encrypted_access_token);
       const order = await loadOrder(shop, token, orderId, installation.api_version);
       if (order) {
-        const { data: existingOrder, error: existingError } = await admin.from("shopify_orders")
-          .select("id").eq("shop_domain", shop).eq("shopify_order_gid", order.id).maybeSingle();
-        if (existingError) throw new Error("Existing Shopify order could not be checked");
-        if (!existingOrder) {
-          const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_shopify_order_usage", {
-            p_tenant_id: installation.tenant_id, p_shop_domain: shop, p_quantity: 1
-          });
-          if (quotaError) throw new Error("Shopify usage quota check failed");
-          if (!quotaAllowed) {
-            await admin.from("shopify_webhook_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() })
-              .eq("shop_domain", shop).eq("delivery_id", deliveryId);
-            return NextResponse.json({ received: true, quotaLimitReached: true });
-          }
+        // Atomically serialize the order upsert and monthly quota charge.
+        // Concurrent webhook deliveries for the same order are therefore charged once.
+        const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
+          p_tenant_id: installation.tenant_id,
+          p_shop_domain: shop,
+          p_shopify_order_gid: order.id,
+          p_order_name: order.name,
+          p_currency: order.totalPriceSet.shopMoney.currencyCode,
+          p_total_amount: Number(order.totalPriceSet.shopMoney.amount),
+          p_financial_status: order.displayFinancialStatus,
+          p_created_at_shopify: order.createdAt,
+          p_updated_at_shopify: order.updatedAt
+        });
+        if (error?.code === "54000") {
+          await admin.from("shopify_webhook_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() })
+            .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+          return NextResponse.json({ received: true, quotaLimitReached: true });
         }
-        const { error } = await admin.from("shopify_orders").upsert({
-          tenant_id: installation.tenant_id,
-          shop_domain: shop,
-          shopify_order_gid: order.id,
-          order_name: order.name,
-          currency: order.totalPriceSet.shopMoney.currencyCode,
-          total_amount: Number(order.totalPriceSet.shopMoney.amount),
-          financial_status: order.displayFinancialStatus,
-          created_at_shopify: order.createdAt,
-          updated_at_shopify: order.updatedAt,
-          synced_at: new Date().toISOString()
-        }, { onConflict: "shop_domain,shopify_order_gid" });
-        if (error) throw error;
+        if (error) throw new Error("Shopify order could not be saved or its quota checked safely.");
         await admin.from("shopify_installations").update({ last_order_sync_at: new Date().toISOString() }).eq("id", installation.id);
       }
     } else if (topic === "customers/data_request" || topic === "customers/redact") {
