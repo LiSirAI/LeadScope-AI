@@ -26,6 +26,11 @@ export async function POST(request: NextRequest) {
   }
   const { data: member } = await supabase.from("tenant_members").select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
   if (!member || !["owner","admin"].includes(member.role)) return NextResponse.json({ error: "Only workspace owners and admins can manage billing." }, { status: 403 });
+  const { data: currentSubscription } = await supabase.from("workspace_subscriptions")
+    .select("status,stripe_customer_id,stripe_subscription_id").eq("tenant_id", tenantId).maybeSingle();
+  if (currentSubscription?.stripe_subscription_id && ["active","trialing","past_due"].includes(currentSubscription.status)) {
+    return NextResponse.json({ error: "This workspace already has a subscription. Use Manage subscription in Billing to change or cancel it." }, { status: 409 });
+  }
   const price = priceEnv[plan];
   if (!price) return NextResponse.json({ error: `Stripe price for ${plan} is not configured.` }, { status: 503 });
 
