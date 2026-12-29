@@ -38,7 +38,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     emailById = Object.fromEntries((data?.users ?? []).filter((entry) => members.some((m) => m.user_id === entry.id)).map((entry) => [entry.id, entry.email || ""]));
   }
   return <main className="dashboard">
-    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
+    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
     <section className="content">
       <p className="eyebrow">WORKSPACE ACCESS</p><h1>Team management</h1>
       <p className="muted">Invite colleagues and assign the least-privilege role they need. Workspace owners cannot be removed or demoted from this screen.</p>
