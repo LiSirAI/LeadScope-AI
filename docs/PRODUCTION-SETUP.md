@@ -10,7 +10,7 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Public | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | Supabase publishable key |
-| `NEXT_PUBLIC_SITE_URL` | Public | Deployed LeadScope app URL |
+| `NEXT_PUBLIC_SITE_URL` | Public | Deployed LeadScope app URL |\n| `OPENAI_API_KEY` | Secret, optional until AI is enabled | Server-only key for on-demand aggregate AI insights |\n| `OPENAI_MODEL` | Server setting, optional | OpenAI model name; defaults to `gpt-4.1-mini` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret | Server-only access for protected ingestion RPCs |
 | `LEADSCOPE_RATE_LIMIT_SECRET` | Secret | Random secret of at least 32 characters used to HMAC client IPs |
 | `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile server verification key |
@@ -34,7 +34,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
-## Cloudflare Turnstile
+## AI insights\n\nThe Analytics page includes an on-demand AI report in English, German, or Simplified Chinese. It sends only aggregate session, event, lead, and conversion counts for the last 14 days; it does not send contact details or message contents. AI reports remain unavailable until the server-only `OPENAI_API_KEY` is configured. A per-user database throttle limits report requests to one per 60 seconds. Never expose the API key with a `NEXT_PUBLIC_` prefix.\n\n## Cloudflare Turnstile
 
 Create a Turnstile widget and set both Turnstile variables above. Add each merchant website hostname that will embed the lead form to the widget's allowed hostnames. The Website Sources page generates a form example with the widget and includes its public site key. The server verifies each token with Cloudflare and checks that the verified hostname matches the request origin.
 
