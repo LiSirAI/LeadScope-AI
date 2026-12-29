@@ -7,7 +7,8 @@ import CampaignBuilder from "./campaign-builder";
 import MarketingContentStudio from "./marketing-content-studio";
 
 type Tenant = { id: string; name: string };
-type SessionRow = { source: string | null; medium: string | null; campaign: string | null };
+type SessionRow = { id: string; store_id: string; source: string | null; medium: string | null; campaign: string | null };
+type LeadAttributionRow = { session_id: string | null; store_id: string; status: string };
 type OrderRow = { total_amount: number; currency: string; financial_status: string | null };
 type Recommendation = { priority: "high" | "medium"; title: string; evidence: string; action: string; href: string; linkLabel: string };
 
@@ -30,13 +31,14 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
 
   const tenantId = tenants[0].id;
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
-  const [sessionCount, leadCount, orderCount, storeResult, sessionRows, orderRows] = await Promise.all([
+  const [sessionCount, leadCount, orderCount, storeResult, sessionRows, orderRows, leadAttributionRows] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).gte("started_at", since),
     supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).gte("created_at", since).neq("status", "deleted"),
     supabase.from("shopify_orders").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).gte("created_at_shopify", since),
     supabase.from("stores").select("id,name,platform").eq("tenant_id", tenantId),
-    supabase.from("sessions").select("source,medium,campaign").eq("tenant_id", tenantId).gte("started_at", since).limit(1000),
-    supabase.from("shopify_orders").select("total_amount,currency,financial_status").eq("tenant_id", tenantId).gte("created_at_shopify", since).limit(1000)
+    supabase.from("sessions").select("id,store_id,source,medium,campaign").eq("tenant_id", tenantId).gte("started_at", since).order("started_at", { ascending: false }).limit(1000),
+    supabase.from("shopify_orders").select("total_amount,currency,financial_status").eq("tenant_id", tenantId).gte("created_at_shopify", since).limit(1000),
+    supabase.from("leads").select("session_id,store_id,status").eq("tenant_id", tenantId).gte("created_at", since).neq("status", "deleted").not("session_id", "is", null).limit(1000)
   ]);
 
   const sessions = sessionCount.count ?? 0;
@@ -46,15 +48,29 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   const hasShopify = (storeResult.data ?? []).some((store) => store.platform === "shopify");
   const sourceRows = (sessionRows.data ?? []) as SessionRow[];
   const orderData = (orderRows.data ?? []) as OrderRow[];
+  const attributedLeads = (leadAttributionRows.data ?? []) as LeadAttributionRow[];
+  const sessionById = new Map(sourceRows.map((row) => [row.id, row]));
   const taggedSessions = sourceRows.filter((row) => Boolean(row.source || row.medium || row.campaign)).length;
-  const campaignBreakdown = [...sourceRows.reduce((map, row) => {
-    const key = row.campaign?.trim() || "";
-    if (!key) return map;
-    const current = map.get(key) ?? { campaign: key, source: row.source || "—", medium: row.medium || "—", sessions: 0 };
+  const campaignMap = new Map<string, { campaign: string; source: string; medium: string; storeId: string; sessions: number; leads: number }>();
+  for (const row of sourceRows) {
+    const campaign = row.campaign?.trim() || "";
+    if (!campaign) continue;
+    const source = row.source || "—";
+    const medium = row.medium || "—";
+    const key = [row.store_id, campaign, source, medium].join("|");
+    const current = campaignMap.get(key) ?? { campaign, source, medium, storeId: row.store_id, sessions: 0, leads: 0 };
     current.sessions += 1;
-    map.set(key, current);
-    return map;
-  }, new Map<string, { campaign: string; source: string; medium: string; sessions: number }>()).values()]
+    campaignMap.set(key, current);
+  }
+  for (const lead of attributedLeads) {
+    if (!lead.session_id) continue;
+    const session = sessionById.get(lead.session_id);
+    if (!session || session.store_id !== lead.store_id || !session.campaign?.trim()) continue;
+    const key = [session.store_id, session.campaign.trim(), session.source || "—", session.medium || "—"].join("|");
+    const campaign = campaignMap.get(key);
+    if (campaign) campaign.leads += 1;
+  }
+  const campaignBreakdown = [...campaignMap.values()]
     .sort((a, b) => b.sessions - a.sessions).slice(0, 5);
   const paidRevenue = new Map<string, number>();
   for (const order of orderData) {
@@ -111,7 +127,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
     href: "/leads", linkLabel: translate(locale, "leads")
   });
 
-  const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error;
+  const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error;
   return (
     <main className="dashboard">
       <header className="topbar">
@@ -142,7 +158,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
             <div className="growth-campaign-list">
               {campaignBreakdown.map((item) => <div className="growth-campaign-row" key={item.campaign}>
                 <div><strong>{item.campaign}</strong><span>{item.source} · {item.medium}</span></div>
-                <strong>{item.sessions.toLocaleString()} <small>{translate(locale, "sessions")}</small></strong>
+                <div className="growth-campaign-results"><strong>{item.sessions.toLocaleString()} <small>{translate(locale, "sessions")}</small></strong><strong>{item.leads.toLocaleString()} <small>{translate(locale, "attributedLeads")}</small></strong><strong>{item.sessions ? ((item.leads / item.sessions) * 100).toFixed(1) : "0.0"}% <small>{translate(locale, "leadRate")}</small></strong></div>
               </div>)}
             </div>
           ) : <p className="muted">{translate(locale, "campaignPerformanceEmpty")}</p>}
