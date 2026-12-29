@@ -11,7 +11,7 @@ const dictionaries: Record<Locale, Record<string,string>> = {
     trafficTrend:"Traffic trend", performanceSignals:"Performance signals", recentActivity:"Recent activity", connectedWebsites:"Connected websites", workspace:"Workspace", viewWorkspace:"View workspace",
     searchLeads:"Search name, email or phone", filter:"Filter", exportCsv:"Export CSV", addCustomerManually:"Add a customer manually", customerPipeline:"Customer pipeline", saveLead:"Save lead",
     analyticsRetention:"Analytics retention", visitorData:"Visitor data", saveRetention:"Save retention", eraseVisitorData:"Erase visitor data", teamMembers:"Members", saveRole:"Save role", removeMember:"Remove",
-    addWebsite:"Add a website", registeredWebsites:"Registered websites", trackingControls:"Tracking installation & controls", currentWorkspace:"Current workspace",
+    addWebsite:"Add a website", registeredWebsites:"Registered websites", trackingControls:"Tracking installation & controls", currentWorkspace:"Current workspace", resetPassword:"Reset your password", chooseNewPassword:"Choose a new password", newPassword:"New password", sendResetLink:"Send reset link", backToSignIn:"Back to sign in", checkInbox:"Check your email", checkEmail:"Check your email", emailConfirmationInfo:"If email confirmation is enabled, open the message we sent and follow its secure link to activate your account. Also check your spam folder.", returnSignIn:"Return to sign in", accountRecovery:"Account recovery",
   },
   de: {
     dashboard:"Dashboard", analytics:"Analysen", leads:"Leads & CRM", sources:"Website-Quellen", privacy:"Datenschutz", team:"Team", billing:"Abrechnung", signOut:"Abmelden",
@@ -22,7 +22,7 @@ const dictionaries: Record<Locale, Record<string,string>> = {
     trafficTrend:"Traffic-Trend", performanceSignals:"Leistungssignale", recentActivity:"Letzte Aktivitäten", connectedWebsites:"Verbundene Websites", workspace:"Arbeitsbereich", viewWorkspace:"Arbeitsbereich anzeigen",
     searchLeads:"Name, E-Mail oder Telefon suchen", filter:"Filtern", exportCsv:"CSV exportieren", addCustomerManually:"Kunden manuell hinzufügen", customerPipeline:"Kundenpipeline", saveLead:"Lead speichern",
     analyticsRetention:"Aufbewahrungsdauer der Analysedaten", visitorData:"Besucherdaten", saveRetention:"Aufbewahrung speichern", eraseVisitorData:"Besucherdaten löschen", teamMembers:"Mitglieder", saveRole:"Rolle speichern", removeMember:"Entfernen",
-    addWebsite:"Website hinzufügen", registeredWebsites:"Registrierte Websites", trackingControls:"Tracking-Installation und Einstellungen", currentWorkspace:"Aktueller Arbeitsbereich",
+    addWebsite:"Website hinzufügen", registeredWebsites:"Registrierte Websites", trackingControls:"Tracking-Installation und Einstellungen", currentWorkspace:"Aktueller Arbeitsbereich", resetPassword:"Passwort zurücksetzen", chooseNewPassword:"Neues Passwort wählen", newPassword:"Neues Passwort", sendResetLink:"Link zum Zurücksetzen senden", backToSignIn:"Zurück zur Anmeldung", checkInbox:"E-Mail prüfen", checkEmail:"E-Mail prüfen", emailConfirmationInfo:"Wenn die E-Mail-Bestätigung aktiviert ist, öffnen Sie unsere Nachricht und folgen Sie dem sicheren Link, um Ihr Konto zu aktivieren. Prüfen Sie auch den Spam-Ordner.", returnSignIn:"Zur Anmeldung zurückkehren", accountRecovery:"Kontowiederherstellung",
   },
   zh: {
     dashboard:"控制台", analytics:"数据分析", leads:"线索与客户管理", sources:"网站数据源", privacy:"隐私管理", team:"团队管理", billing:"订阅与用量", signOut:"退出登录",
@@ -33,7 +33,7 @@ const dictionaries: Record<Locale, Record<string,string>> = {
     trafficTrend:"流量趋势", performanceSignals:"表现信号", recentActivity:"最近活动", connectedWebsites:"已连接的网站", workspace:"工作空间", viewWorkspace:"查看工作空间",
     searchLeads:"搜索姓名、邮箱或电话", filter:"筛选", exportCsv:"导出 CSV", addCustomerManually:"手动添加客户", customerPipeline:"客户线索流程", saveLead:"保存线索",
     analyticsRetention:"分析数据保留期限", visitorData:"访客数据", saveRetention:"保存保留期限", eraseVisitorData:"删除访客数据", teamMembers:"团队成员", saveRole:"保存角色", removeMember:"移除成员",
-    addWebsite:"添加网站", registeredWebsites:"已登记的网站", trackingControls:"追踪安装与控制", currentWorkspace:"当前工作空间",
+    addWebsite:"添加网站", registeredWebsites:"已登记的网站", trackingControls:"追踪安装与控制", currentWorkspace:"当前工作空间", resetPassword:"重置密码", chooseNewPassword:"设置新密码", newPassword:"新密码", sendResetLink:"发送重置链接", backToSignIn:"返回登录", checkInbox:"请检查邮箱", checkEmail:"检查邮箱", emailConfirmationInfo:"如果 Supabase 启用了邮箱验证，请打开我们发送的邮件并点击安全链接激活账户，同时检查垃圾邮件文件夹。", returnSignIn:"返回登录", accountRecovery:"账户恢复",
   }
 };
 
