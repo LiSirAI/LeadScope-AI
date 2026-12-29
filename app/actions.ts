@@ -291,7 +291,6 @@ export async function inviteWorkspaceMember(formData: FormData) {
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
   const admin = createAdminClient();
   const { error: saveError } = await admin.from("workspace_invitations").upsert({
     tenant_id: tenantId, email, role, invited_by: user.id, status: "pending",
@@ -320,6 +319,7 @@ export async function acceptWorkspaceInvitation(formData: FormData) {
   if (!user || !user.email) redirect("/login?next=" + encodeURIComponent(`/team/accept?token=${token}`));
 
   const tokenHash = createHash("sha256").update(token).digest("hex");
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
   const admin = createAdminClient();
   const { data: invitation, error } = await admin.from("workspace_invitations").select("id,tenant_id,email,role,status,expires_at")
     .eq("token_hash", tokenHash).maybeSingle();
@@ -332,7 +332,11 @@ export async function acceptWorkspaceInvitation(formData: FormData) {
     }, { onConflict: "tenant_id,user_id" });
     if (memberError) redirect("/team?error=" + encodeURIComponent(memberError.message));
     await admin.from("workspace_invitations").update({ status: "accepted", accepted_at: new Date().toISOString() }).eq("id", invitation.id);
-  } else if (invitation.status !== "accepted") {
+  } else if (invitation.status === "accepted") {
+    const { data: existingMembership } = await admin.from("tenant_members").select("user_id")
+      .eq("tenant_id", invitation.tenant_id).eq("user_id", user.id).maybeSingle();
+    if (!existingMembership) redirect("/team?error=This%20invitation%20has%20already%20been%20used");
+  } else {
     redirect("/team?error=This%20invitation%20has%20expired%20or%20was%20revoked");
   }
   redirect("/team?workspace=" + invitation.tenant_id + "&accepted=1");
