@@ -55,7 +55,6 @@ For a new Supabase project, apply the migrations in dependency order after revie
 9. `supabase/phase10_ai_insight_throttle.sql`
 10. `supabase/phase11_shopify_app_billing.sql`
 11. `supabase/phase12_shopify_app_pricing.sql`
-11. `supabase/phase12_shopify_app_pricing.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
