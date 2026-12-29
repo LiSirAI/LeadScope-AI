@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,6 +78,19 @@ export async function POST(request: NextRequest) {
   }
   if (!slotAvailable) {
     return NextResponse.json({ error: "Please wait at least 60 seconds between AI insight requests." }, { status: 429 });
+  }
+
+  const admin = createAdminClient();
+  const { data: usageAllowed, error: usageError } = await admin.rpc("consume_workspace_usage", {
+    p_tenant_id: workspaceId,
+    p_metric_key: "ai_reports",
+    p_quantity: 1
+  });
+  if (usageError) {
+    return NextResponse.json({ error: "AI usage quota could not be verified." }, { status: 503 });
+  }
+  if (!usageAllowed) {
+    return NextResponse.json({ error: "This workspace has reached its monthly AI report limit. Upgrade the plan to continue." }, { status: 429 });
   }
 
   const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
