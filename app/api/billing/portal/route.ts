@@ -24,5 +24,9 @@ export async function POST(request: NextRequest) {
   }).catch(() => null);
   if (!response?.ok) return NextResponse.json({ error: "Stripe billing portal could not be opened." }, { status: 502 });
   const session = await response.json() as { url?: string };
-  return session.url ? NextResponse.json({ url: session.url }) : NextResponse.json({ error: "Stripe returned no portal URL." }, { status: 502 });
+  if (!session.url) return NextResponse.json({ error: "Stripe returned no portal URL." }, { status: 502 });
+  let portalUrl: URL;
+  try { portalUrl = new URL(session.url); } catch { return NextResponse.json({ error: "Stripe returned an invalid portal URL." }, { status: 502 }); }
+  if (portalUrl.protocol !== "https:" || portalUrl.hostname !== "billing.stripe.com") return NextResponse.json({ error: "Stripe returned an untrusted portal URL." }, { status: 502 });
+  return NextResponse.json({ url: portalUrl.toString() });
 }
