@@ -27,6 +27,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const tenantId = tenantIds.includes(params.workspace ?? "") ? params.workspace! : tenantIds[0];
   const { data: storeRows } = await supabase.from("stores").select("id,tenant_id,name,domain").eq("tenant_id", tenantId).order("created_at", { ascending: false });
   const stores = (storeRows ?? []) as Store[];
+  const [totalCountResult, newCountResult, contactedCountResult, qualifiedCountResult, wonCountResult, lostCountResult] = await Promise.all([
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).neq("status", "deleted"),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "new"),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "contacted"),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "qualified"),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "won"),
+    supabase.from("leads").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "lost")
+  ]);
+  const countError = totalCountResult.error ?? newCountResult.error ?? contactedCountResult.error ?? qualifiedCountResult.error ?? wonCountResult.error ?? lostCountResult.error;
   let leadQuery = supabase.from("leads").select("id,tenant_id,store_id,full_name,email,phone,message,source,status,created_at,updated_at").eq("tenant_id", tenantId).neq("status","deleted").order("created_at", { ascending: false }).limit(200);
   const q = (params.q ?? "").replace(/[(),%]/g, " ").trim().slice(0,100);
   if (q) leadQuery = leadQuery.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`);
@@ -35,7 +44,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const { data: noteRows } = leads.length ? await supabase.from("lead_notes").select("id,lead_id,body,created_at").in("lead_id", leads.map((l) => l.id)).order("created_at", { ascending: false }) : { data: [] as Note[] };
   const notes = (noteRows ?? []) as Note[];
   const storeName = (id: string) => stores.find((s) => s.id === id)?.name ?? "Website";
-  const count = (status: string) => leads.filter((l) => l.status === status).length;
+  const count = (status: string) => ({ new: newCountResult.count, contacted: contactedCountResult.count, qualified: qualifiedCountResult.count, won: wonCountResult.count, lost: lostCountResult.count }[status] ?? leads.filter((l) => l.status === status).length);
   return <main className="dashboard">
     <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/analytics">Analytics</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
     <section className="content">
@@ -46,8 +55,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {params.updated && <p className="notice success">Lead status updated.</p>}
       {params.note_added && <p className="notice success">Follow-up note saved.</p>}{params.erased && <p className="notice success">Lead personal data erased. Non-identifying conversion totals were retained.</p>}
       <form method="get" className="workspace-filter"><label htmlFor="workspace">Workspace</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><input name="q" defaultValue={q} placeholder="Search name, email or phone" /><button className="ghost-button">Filter</button><a className="action-link" href={`/api/leads/export?workspace=${encodeURIComponent(tenantId)}`}>Export CSV ↓</a></form>
+      <p className="fineprint">Pipeline totals cover the entire workspace. The customer list below shows up to 200 matching records per search.</p>
+      {countError && <p className="notice error">Some pipeline totals could not be loaded: {countError.message}</p>}
       <div className="metrics-grid">
-        <article className="metric-card"><span>Total leads</span><strong>{leads.length}</strong></article>
+        <article className="metric-card"><span>Total leads</span><strong>{totalCountResult.count ?? leads.length}</strong></article>
         <article className="metric-card"><span>New</span><strong>{count("new")}</strong></article>
         <article className="metric-card"><span>Contacted</span><strong>{count("contacted")}</strong></article>
         <article className="metric-card"><span>Qualified</span><strong>{count("qualified")}</strong></article>
@@ -57,7 +68,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <section className="setup-card"><h2>Add a customer manually</h2><p className="muted">Provide at least an email address or phone number. Website form submissions can also be sent to the public capture endpoint.</p>
         <form action={createLead} className="form"><input type="hidden" name="tenant_id" value={tenantId}/><label>Website source<select name="store_id" required>{stores.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.domain ?? "No domain"}</option>)}</select></label><label>Full name<input name="full_name" maxLength={160} placeholder="Customer name"/></label><label>Email<input name="email" type="email" maxLength={254} placeholder="name@example.com"/></label><label>Phone<input name="phone" maxLength={50} placeholder="+49 ..."/></label><label>Enquiry / notes<textarea name="message" maxLength={3000} rows={3} placeholder="What is the customer interested in?"/></label><button className="primary" disabled={stores.length===0}>Save lead</button>{stores.length===0 && <p className="fineprint">Add a website source before creating a lead.</p>}</form>
       </section>
-      <section className="source-section"><div className="section-heading"><h2>Customer pipeline</h2><span className="count-pill">{leads.length} records · max 200</span></div>
+      <section className="source-section"><div className="section-heading"><h2>Customer pipeline</h2><span className="count-pill">{leads.length} displayed · max 200</span></div>
         {leadError && <p className="notice error">Could not load leads: {leadError.message}</p>}
         {!leads.length ? <div className="empty-state"><h3>No leads yet</h3><p className="muted">New website enquiries and manually added customers will appear here.</p></div> :
           <div className="lead-list">{leads.map((lead) => <article className="setup-card lead-card" key={lead.id}>
