@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
-  let body: { workspaceId?: unknown };
+  let body: { workspaceId?: unknown; language?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Workspace access denied." }, { status: 403 });
   }
 
-  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const language = body.language === "de" || body.language === "zh" ? body.language : "en";\n  const outputLanguage = language === "de" ? "German" : language === "zh" ? "Simplified Chinese" : "English";\n\n  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const countQueries = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("started_at", since),
     supabase.from("events").select("id", { count: "exact", head: true }).eq("tenant_id", workspaceId).gte("occurred_at", since),
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
     "If the sample is small or a metric is zero, say so explicitly.",
     "Return concise, practical recommendations and distinguish observations from hypotheses.",
     "Do not provide insurance underwriting advice, gambling advice, or financial investment advice.",
-    "Respond in English. Use these headings: Summary, Evidence, Recommended actions, Data limitations.",
+    `Respond in ${outputLanguage}. Use localized equivalents of these headings: Summary, Evidence, Recommended actions, Data limitations.`,
     JSON.stringify(metrics)
   ].join("\n\n");
 
