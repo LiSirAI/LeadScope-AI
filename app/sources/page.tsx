@@ -145,6 +145,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <div className="section-heading"><h2>{translate(locale,"connectShopify")}</h2><span className="count-pill">Shopify integration</span></div>
           <p className="muted">Connect a merchant store using Shopify OAuth. LeadScope requests the read_orders scope and stores only order totals, currency, dates and financial status—not customer names, email addresses or delivery addresses.</p>
           <p className="notice">Developer preview only: this standalone flow is for controlled test-store integration. A public Shopify App Store release still needs Shopify-initiated installation, embedded App Bridge/session-token authentication and a no-manual-domain install flow.</p>
+          <p className="fineprint">One active Shopify store is supported per LeadScope workspace. Use a separate workspace for each additional store.</p>
           <form action="/api/shopify/install" method="get" className="form">
             <label>{translate(locale,"workspace")}<select name="workspace" required defaultValue={tenants[0]?.id}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
             <label>{translate(locale,"shopifyDomain")}<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
