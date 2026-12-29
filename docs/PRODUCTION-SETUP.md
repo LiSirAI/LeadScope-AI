@@ -12,7 +12,7 @@ Keep server secrets private. Never prefix a secret with `NEXT_PUBLIC_`.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public | Supabase publishable key |
 | `NEXT_PUBLIC_SITE_URL` | Public | Deployed LeadScope app URL |
 | `OPENAI_API_KEY` | Secret, optional until AI is enabled | Server-only key for on-demand aggregate AI insights |
-| `OPENAI_MODEL` | Server setting, optional | OpenAI model name; defaults to `gpt-4.1-mini` |
+| `OPENAI_MODEL` | Server setting, optional | OpenAI model name; defaults to `gpt-4.1-mini` |\n| `SHOPIFY_API_KEY` | Public app identifier, server setting | Shopify Dev Dashboard client ID |\n| `SHOPIFY_API_SECRET` | Secret | Shopify OAuth and webhook HMAC secret |\n| `SHOPIFY_TOKEN_ENCRYPTION_KEY` | Secret | Base64-encoded 32-byte AES-256-GCM key for offline tokens |\n| `SHOPIFY_API_VERSION` | Server setting, optional | Shopify Admin GraphQL API version; defaults to `2026-01` |\n| `SHOPIFY_SCOPES` | Server setting, optional | Least-privilege scopes; defaults to `read_orders` |\n| `STRIPE_SECRET_KEY` | Secret | Stripe Checkout and Billing Portal API key |\n| `STRIPE_WEBHOOK_SECRET` | Secret | Stripe webhook signing secret |\n| `STRIPE_PRICE_STARTER` | Server setting | Stripe recurring Price ID for Starter |\n| `STRIPE_PRICE_GROWTH` | Server setting | Stripe recurring Price ID for Growth |\n| `STRIPE_PRICE_SCALE` | Server setting | Stripe recurring Price ID for Scale |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret | Server-only access for protected ingestion RPCs |
 | `LEADSCOPE_RATE_LIMIT_SECRET` | Secret | Random secret of at least 32 characters used to HMAC client IPs |
 | `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile server verification key |
@@ -22,7 +22,7 @@ The lead-capture and tracking endpoints fail closed with HTTP 503 until the serv
 
 ## Database migrations and retention
 
-The connected Supabase project has already received the Phase 2, 3, 5, 6, 7, and 8 database changes, and the retention cron job is active. **Do not paste these migrations into the existing production project again just because this document is being read.** The SQL files are kept in `supabase/` for version control and fresh-environment recovery.
+The connected Supabase project has already received the Phase 2, 3, 5, 6, 7, 8 and 9 database changes, and the retention cron job is active. **Do not paste these migrations into the existing production project again just because this document is being read.** The SQL files are kept in `supabase/` for version control and fresh-environment recovery.
 
 For a new Supabase project, apply the migrations in dependency order after reviewing the schema and project settings:
 
@@ -32,7 +32,7 @@ For a new Supabase project, apply the migrations in dependency order after revie
 4. `supabase/phase5_lead_crm.sql`
 5. `supabase/phase6_database_hardening.sql`
 6. `supabase/phase7_active_session_time.sql`
-7. `supabase/phase8_consent_withdrawal.sql`
+7. `supabase/phase8_consent_withdrawal.sql`\n8. `supabase/phase9_commercial_shopify_team.sql`
 
 The existing project runs the daily retention job named `leadscope-analytics-retention` at 03:15 UTC. Before creating or changing a cron job, inspect `cron.job` and avoid creating a duplicate. The job calls `public.purge_expired_analytics_data()` and deletes visitor-level analytics according to each website's retention setting (30–730 days; default 180 days). CRM personal data is erased separately; non-identifying conversion totals are retained.
 
@@ -40,7 +40,7 @@ The existing project runs the daily retention job named `leadscope-analytics-ret
 
 The Analytics page includes an on-demand AI report in English, German, or Simplified Chinese. It sends only aggregate session, event, lead, and conversion counts for the last 14 days; it does not send contact details or message contents. AI reports remain unavailable until the server-only `OPENAI_API_KEY` is configured. A per-user database throttle limits report requests to one per 60 seconds. Never expose the API key with a `NEXT_PUBLIC_` prefix.
 
-## Cloudflare Turnstile
+## Shopify integration\n\nThe Sources page starts an OAuth authorization-code flow for a `*.myshopify.com` domain. Configure this exact callback URL in the Shopify Dev Dashboard: `https://YOUR_APP_HOST/api/shopify/callback`. Configure the webhook destination as `https://YOUR_APP_HOST/api/shopify/webhooks`. Generate a random 32-byte encryption key and base64-encode it for `SHOPIFY_TOKEN_ENCRYPTION_KEY`; the app encrypts offline access tokens with AES-256-GCM before storing them.\n\nThe initial scope is `read_orders` only. Order sync requests only order ID, display name, timestamps, financial status and total amount/currency; customer names, email addresses, phone numbers, addresses and line-item details are not requested or stored. Orders access may still require Shopify protected-customer-data review depending on Shopify policy and app distribution. The OAuth callback attempts to register order, uninstall and mandatory privacy webhooks. Check the `webhooks=pending` status and Shopify webhook subscriptions if any registration fails. Manual sync imports up to 500 most recent orders per run.\n\nShopify store connection, OAuth, order sync and webhook processing are implemented as integration code, but they are not certified App Store ready. Complete Shopify Dev Dashboard configuration, scopes approval, data-protection review, embedded app requirements if applicable, and a real development-store install/uninstall/privacy-webhook test before public release.\n\n## Stripe billing\n\nThe Billing page provides subscription checkout and the Stripe Billing Portal. Create recurring Stripe Prices and configure all three Price IDs above. Add `https://YOUR_APP_HOST/api/billing/webhook` as a Stripe webhook endpoint and subscribe to `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, and `invoice.paid`. Stripe signatures are verified and event IDs are persisted for idempotency. No card data is stored in LeadScope. Product quotas are enforced by the database for tracking events/sessions, lead capture, AI reports and Shopify order imports. The displayed quotas are product limits; set actual Stripe prices in your own Stripe account.\n\n## Cloudflare Turnstile
 
 Create a Turnstile widget and set both Turnstile variables above. Add each merchant website hostname that will embed the lead form to the widget's allowed hostnames. The Website Sources page generates a form example with the widget and includes its public site key. The server verifies each token with Cloudflare and checks that the verified hostname matches the request origin.
 
