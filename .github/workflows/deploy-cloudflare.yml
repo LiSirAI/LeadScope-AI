@@ -28,11 +28,16 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::error::Missing GitHub Actions secret CLOUDFLARE_API_TOKEN."
-            echo "Create a Cloudflare API token with Workers Scripts edit and account read permissions, then add it under GitHub Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing GitHub Actions repository variable CLOUDFLARE_ACCOUNT_ID. Add it under Settings → Secrets and variables → Actions → Variables."
             exit 1
           fi
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
