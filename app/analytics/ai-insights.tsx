@@ -48,8 +48,8 @@ const copy = {
   }
 } satisfies Record<Language, Record<string, string>>;
 
-export default function AiInsights({ workspaceId }: { workspaceId: string }) {
-  const [language, setLanguage] = useState<Language>("en");
+export default function AiInsights({ workspaceId, initialLocale = "en" }: { workspaceId: string; initialLocale?: Language }) {
+  const [language, setLanguage] = useState<Language>(initialLocale);
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
   const labels = copy[language];
