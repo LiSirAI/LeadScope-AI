@@ -78,7 +78,7 @@ After the Cloudflare URL is known, update Supabase → Authentication → URL Co
 - Redirect URL: `https://YOUR_CLOUDFLARE_HOST/auth/callback`.
 
 Also update:
-- Stripe webhook endpoint to `https://YOUR_CLOUDFLARE_HOST/api/stripe/webhook` (use the actual route configured in this repository).
+- Stripe webhook endpoint to `https://YOUR_CLOUDFLARE_HOST/api/billing/webhook` (use the actual route configured in this repository).
 - Shopify app URL and OAuth redirect URL to the Cloudflare host.
 - Shopify webhook destination to `https://YOUR_CLOUDFLARE_HOST/api/shopify/webhooks`.
 - Cloudflare Turnstile allowed hostnames to include the new host.
