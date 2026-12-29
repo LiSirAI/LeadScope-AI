@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { createOAuthState, validShopDomain } from "@/lib/shopify/security";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  const shop = (request.nextUrl.searchParams.get("shop") || "").toLowerCase();
+  const tenantId = request.nextUrl.searchParams.get("workspace") || "";
+  if (!validShopDomain(shop) || !/^[0-9a-f-]{36}$/i.test(tenantId)) {
+    return NextResponse.json({ error: "A valid myshopify.com domain and workspace are required." }, { status: 400 });
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.redirect(new URL("/login", request.url));
+  const { data: membership } = await supabase.from("tenant_members")
+    .select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin"].includes(membership.role)) {
+    return NextResponse.json({ error: "Only workspace owners and admins can connect Shopify." }, { status: 403 });
+  }
+
+  const clientId = process.env.SHOPIFY_API_KEY;
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const secret = process.env.SHOPIFY_API_SECRET;
+  if (!clientId || !secret || !siteUrl) {
+    return NextResponse.json({ error: "Shopify server configuration is incomplete." }, { status: 503 });
+  }
+
+  const state = createOAuthState();
+  const callback = `${siteUrl.replace(/\/$/, "")}/api/shopify/callback`;
+  const scopes = process.env.SHOPIFY_SCOPES || "read_orders";
+  const authorize = new URL(`https://${shop}/admin/oauth/authorize`);
+  authorize.searchParams.set("client_id", clientId);
+  authorize.searchParams.set("scope", scopes);
+  authorize.searchParams.set("redirect_uri", callback);
+  authorize.searchParams.set("state", state);
+
+  const jar = await cookies();
+  jar.set("leadscope_shopify_state", state, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 });
+  jar.set("leadscope_shopify_tenant", tenantId, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 });
+  jar.set("leadscope_shopify_shop", shop, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 600 });
+  return NextResponse.redirect(authorize);
+}
