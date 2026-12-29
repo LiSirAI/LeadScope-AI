@@ -27,6 +27,12 @@ export async function GET(request: NextRequest) {
   };
 
   if (!secret || !clientId || !siteUrl) return NextResponse.json({ error: "Shopify integration is not configured." }, { status: 503 });
+  const encryptionKey = process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY;
+  if (!encryptionKey || Buffer.from(encryptionKey, "base64").length !== 32) {
+    return NextResponse.json({
+      error: "Shopify token encryption is not configured correctly. Set SHOPIFY_TOKEN_ENCRYPTION_KEY to a base64-encoded 32-byte key before connecting a store."
+    }, { status: 503 });
+  }
   if (!validShopDomain(shop) || !code || !state || !tenantId || !expectedState || !expectedShop ||
       !safeEqual(state, expectedState) || !safeEqual(shop, expectedShop) ||
       !Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300 ||
