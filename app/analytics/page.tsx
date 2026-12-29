@@ -151,6 +151,57 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const conversionRate = sessionTotal > 0 ? `${((conversionTotal / sessionTotal) * 100).toFixed(1)}%` : "—";
   const formatDate = (value: string) => new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(value));
 
+  // Transparent observations from recorded data only; never presented as forecasts.
+  const performanceSignals: { title: string; detail: string; tone: "neutral" | "attention" }[] = [];
+  if (sessionTotal === 0) {
+    performanceSignals.push({
+      title: "Tracking data not available yet",
+      detail: "No sessions have been recorded. Install the website script, connect your consent banner, and enable tracking only after consent is configured.",
+      tone: "attention"
+    });
+  } else {
+    if (sourceRows.length > 0) {
+      const leadingSource = sourceRows[0];
+      const share = Math.round((leadingSource.value / Math.max(1, sessions.length)) * 100);
+      if (share >= 60) {
+        performanceSignals.push({
+          title: "Traffic is concentrated in one source",
+          detail: `${leadingSource.label} accounts for about ${share}% of sessions in the displayed 14-day sample. Review channel diversification before increasing spend.`,
+          tone: "neutral"
+        });
+      }
+    }
+    const openLeads = leads.filter((lead) => lead.status === "new" || lead.status === "contacted").length;
+    if (openLeads > 0) {
+      performanceSignals.push({
+        title: "Leads may need follow-up",
+        detail: `${openLeads.toLocaleString("en-US")} leads are currently marked New or Contacted. Review the CRM queue and update statuses after each follow-up.`,
+        tone: "attention"
+      });
+    }
+    if (conversionTotal === 0) {
+      performanceSignals.push({
+        title: "No conversions recorded",
+        detail: "Sessions exist, but no conversion records are available. Confirm that your team records won outcomes or that your conversion integration is connected.",
+        tone: "attention"
+      });
+    }
+    if (averageActiveSeconds > 0 && averageActiveSeconds < 10 && sessions.length >= 5) {
+      performanceSignals.push({
+        title: "Short average active time",
+        detail: `Average active time is ${averageActiveSeconds} seconds across the available 14-day session sample. Check landing-page relevance and ensure the tracker is installed on all pages.`,
+        tone: "neutral"
+      });
+    }
+  }
+  if (performanceSignals.length === 0) {
+    performanceSignals.push({
+      title: "No material signal detected",
+      detail: "The current sample does not meet the dashboard's simple signal thresholds. Continue collecting consented data; these indicators are descriptive, not predictive.",
+      tone: "neutral"
+    });
+  }
+
   return (
     <main className="dashboard">
       <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div></header>
@@ -167,9 +218,21 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label="Events" value={eventCountResult.count ?? 0} note="All-time recorded website events" />
           <Metric label="Leads" value={leads.length} note="Saved business enquiries" />
           <Metric label="Conversions" value={conversionTotal} note="Recorded business outcomes" />
-          <Metric label="Conversion rate" value={conversionRate} note="Conversions divided by all sessions" />
-          <Metric label="Recorded revenue" value={revenueSummary} note="Won lead values; currencies shown separately" />
+          <Metric label="Conversions / sessions" value={conversionRate} note="Recorded conversions divided by all-time sessions; not unique-converter rate" />
+          <Metric label="Recorded revenue" value={revenueSummary} note="Recorded conversion values; currencies shown separately" />
         </div>
+        <section className="analytics-panel">
+          <div className="section-heading"><h2>Performance signals</h2><span className="count-pill">Rule-based · 14 days + CRM</span></div>
+          <p className="muted">Transparent observations from recorded data. These are not AI-generated forecasts, causal conclusions, or financial advice.</p>
+          <div className="signal-list">
+            {performanceSignals.map((signal) => (
+              <article className={signal.tone === "attention" ? "signal-card signal-attention" : "signal-card"} key={signal.title}>
+                <strong>{signal.title}</strong>
+                <p className="muted">{signal.detail}</p>
+              </article>
+            ))}
+          </div>
+        </section>
         <section className="analytics-panel">
           <div className="section-heading"><h2>Traffic trend</h2><span className="count-pill">Last 14 days</span></div>
           <div className="chart-panel"><div className="chart-summary"><strong>{sessions.length.toLocaleString("en-US")}</strong><span>sessions in the displayed period</span></div>{sessions.length ? <TrendChart rows={trendRows} /> : <p className="muted analytics-empty">No sessions recorded in this period yet. Once the tracker receives consented website visits, the trend will appear here.</p>}</div>
