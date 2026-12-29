@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
 import SourceSetupTools from "@/app/sources/source-tools";
 import ShopifySync from "@/app/sources/shopify-sync";
+import { getLocale, translate } from "@/lib/i18n";
 
 type Membership = { tenant_id: string; role: string };
 type Tenant = { id: string; name: string; created_at: string };
@@ -26,6 +27,7 @@ type SourcesProps = {
 
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
   const params = await searchParams;
+  const locale = await getLocale();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -83,19 +85,19 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <strong>LeadScope <i>AI</i></strong>
         </div>
         <div className="user-area">
-          <Link href="/">Dashboard</Link>
-          <Link href="/analytics">Analytics</Link>
-          <Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link>
+          <Link href="/">{translate(locale,"dashboard")}</Link>
+          <Link href="/analytics">{translate(locale,"analytics")}</Link>
+          <Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link>
           <span>{user.email}</span>
           <form action={signOut}>
-            <button className="ghost-button">Sign out</button>
+            <button className="ghost-button">{translate(locale,"signOut")}</button>
           </form>
         </div>
       </header>
 
       <section className="content">
         <p className="eyebrow">PHASE 3 · DATA SOURCES</p>
-        <h1>Website sources</h1>
+        <h1>{translate(locale,"sourcesTitle")}</h1>
         <p className="muted">
           Register a website, then use its tracking code and tracking switch below. Adding a website does not start collection automatically.
         </p>
@@ -117,7 +119,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         )}
 
         <section className="setup-card" id="shopify-connect">
-          <div className="section-heading"><h2>Connect a Shopify store</h2><span className="count-pill">Shopify integration</span></div>
+          <div className="section-heading"><h2>{translate(locale,"connectShopify")}</h2><span className="count-pill">Shopify integration</span></div>
           <p className="muted">Connect a merchant store using Shopify OAuth. LeadScope requests the read_orders scope and stores only order totals, currency, dates and financial status—not customer names, email addresses or delivery addresses.</p>
           <form action="/api/shopify/install" method="get" className="form">
             <label>Workspace<select name="workspace" required defaultValue={tenants[0]?.id}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
