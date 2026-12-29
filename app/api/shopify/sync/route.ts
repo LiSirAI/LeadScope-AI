@@ -52,25 +52,19 @@ export async function POST(request: NextRequest) {
 
     for (const edge of result.data.orders.edges) {
       const order = edge.node;
-      const { data: existingOrder, error: existingError } = await admin.from("shopify_orders")
-        .select("id").eq("shop_domain", shop).eq("shopify_order_gid", order.id).maybeSingle();
-      if (existingError) return NextResponse.json({ error: "Existing Shopify order could not be checked." }, { status: 500 });
-      if (!existingOrder) {
-        const { data: allowed, error: quotaError } = await admin.rpc("consume_shopify_order_usage", {
-          p_tenant_id: tenantId, p_shop_domain: shop, p_quantity: 1
-        });
-        if (quotaError) return NextResponse.json({ error: "Workspace usage quota could not be checked." }, { status: 503 });
-        if (!allowed) { quotaReached = true; break; }
-      }
-      const { error } = await admin.from("shopify_orders").upsert({
-        tenant_id: tenantId, shop_domain: shop, shopify_order_gid: order.id,
-        order_name: order.name, currency: order.totalPriceSet.shopMoney.currencyCode,
-        total_amount: Number(order.totalPriceSet.shopMoney.amount),
-        financial_status: order.displayFinancialStatus,
-        created_at_shopify: order.createdAt, updated_at_shopify: order.updatedAt,
-        synced_at: new Date().toISOString()
-      }, { onConflict: "shop_domain,shopify_order_gid" });
-      if (error) return NextResponse.json({ error: "A Shopify order could not be saved." }, { status: 500 });
+      const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
+        p_tenant_id: tenantId,
+        p_shop_domain: shop,
+        p_shopify_order_gid: order.id,
+        p_order_name: order.name,
+        p_currency: order.totalPriceSet.shopMoney.currencyCode,
+        p_total_amount: Number(order.totalPriceSet.shopMoney.amount),
+        p_financial_status: order.displayFinancialStatus,
+        p_created_at_shopify: order.createdAt,
+        p_updated_at_shopify: order.updatedAt
+      });
+      if (error?.code === "54000") { quotaReached = true; break; }
+      if (error) return NextResponse.json({ error: "A Shopify order could not be saved safely." }, { status: 500 });
       synced++;
     }
     if (quotaReached || !result.data.orders.pageInfo.hasNextPage || !result.data.orders.pageInfo.endCursor) break;
