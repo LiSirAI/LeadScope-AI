@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 import CampaignBuilder from "./campaign-builder";
+import MarketingContentStudio from "./marketing-content-studio";
 
 type Tenant = { id: string; name: string };
 type SessionRow = { source: string | null; medium: string | null; campaign: string | null };
@@ -153,6 +154,25 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           create: translate(locale, "campaignCreate"),
           noStores: translate(locale, "campaignNoStores"),
           invalidUrl: translate(locale, "campaignInvalidUrl")
+        }} />
+        <MarketingContentStudio workspaceId={tenantId} language={locale} labels={{
+          title: translate(locale, "contentStudioTitle"),
+          intro: translate(locale, "contentStudioIntro"),
+          product: translate(locale, "contentProduct"),
+          seo: translate(locale, "contentSeo"),
+          social: translate(locale, "contentSocial"),
+          email: translate(locale, "contentEmail"),
+          productName: translate(locale, "contentProductName"),
+          audience: translate(locale, "contentAudience"),
+          features: translate(locale, "contentFeatures"),
+          offer: translate(locale, "contentOffer"),
+          tone: translate(locale, "contentTone"),
+          generate: translate(locale, "contentGenerate"),
+          generating: translate(locale, "contentGenerating"),
+          copy: translate(locale, "contentCopy"),
+          copied: translate(locale, "contentCopied"),
+          placeholder: translate(locale, "contentPlaceholder"),
+          config: translate(locale, "contentConfig")
         }} />
         <p className="fineprint">{translate(locale, "growthDisclaimer")}</p>
       </section>
