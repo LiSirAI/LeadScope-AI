@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
 import SourceSetupTools from "@/app/sources/source-tools";
 
@@ -19,7 +20,7 @@ type WebsiteStore = {
 };
 
 type SourcesProps = {
-  searchParams: Promise<{ error?: string; created?: string; updated?: string }>;
+  searchParams: Promise<{ error?: string; created?: string; updated?: string; shopify?: string; webhooks?: string }>;
 };
 
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
@@ -41,6 +42,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
   let stores: WebsiteStore[] = [];
   let tenantError: string | null = null;
   let storeError: string | null = null;
+  let shopifyConnections: Array<{ shop_domain: string; tenant_id: string; status: string; last_order_sync_at: string | null }> = [];
 
   if (tenantIds.length > 0) {
     const { data: tenantData, error: tenantQueryError } = await supabase
@@ -82,7 +84,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <div className="user-area">
           <Link href="/">Dashboard</Link>
           <Link href="/analytics">Analytics</Link>
-          <Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link>
+          <Link href="/leads">Leads &amp; CRM</Link><Link href="/privacy">Privacy</Link><Link href="/team">Team</Link><Link href="/billing">Billing</Link>
           <span>{user.email}</span>
           <form action={signOut}>
             <button className="ghost-button">Sign out</button>
@@ -112,6 +114,18 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         {params.updated && (
           <p className="notice success">Tracking {params.updated}.</p>
         )}
+
+        <section className="setup-card" id="shopify-connect">
+          <div className="section-heading"><h2>Connect a Shopify store</h2><span className="count-pill">Shopify integration</span></div>
+          <p className="muted">Connect a merchant store using Shopify OAuth. LeadScope requests the read_orders scope and stores only order totals, currency, dates and financial status—not customer names, email addresses or delivery addresses.</p>
+          <form action="/api/shopify/install" method="get" className="form">
+            <label>Workspace<select name="workspace" required defaultValue={tenants[0]?.id}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
+            <label>Shopify domain<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
+            <button className="primary" type="submit">Connect Shopify ↗</button>
+          </form>
+          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p></article>)}</div>}
+          <p className="fineprint">Shopify Dev Dashboard credentials and an encryption key must be configured on the server before connecting. Public App Store release also requires Shopify review and any required protected-customer-data approval.</p>
+        </section>
 
         {tenants.length === 0 ? (
           <section className="setup-card">
