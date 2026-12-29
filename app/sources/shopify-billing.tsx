@@ -20,6 +20,20 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
       setBusy(false);
     }
   }
+  async function cancel() {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/shopify/billing/cancel", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, shopDomain })
+      });
+      const result = await response.json() as { status?: string; error?: string };
+      if (!response.ok) throw new Error(result.error || "Could not cancel Shopify subscription.");
+      setError("Shopify subscription status: " + (result.status || "updated") + ". Refresh this page to verify.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not cancel Shopify subscription.");
+    } finally { setBusy(false); }
+  }
   return <div className="shopify-billing-control">
     <p className="fineprint">Shopify App plan: {currentPlan} · {status}</p>
     <div className="team-actions">
