@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { eraseVisitorData, setStoreAnalyticsRetention, signOut } from "@/app/actions";
+import { getLocale, translate } from "@/lib/i18n";
 
 type Store = { id: string; tenant_id: string; name: string; domain: string | null; analytics_retention_days: number };
 type Visitor = { id: string; store_id: string; anonymous_id: string; consent_status: string; last_seen_at: string };
@@ -12,6 +13,7 @@ export default async function PrivacyPage({
   searchParams: Promise<{ error?: string; retention_updated?: string; visitor_erased?: string; workspace?: string }>
 }) {
   const params = await searchParams;
+  const locale = await getLocale();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -19,7 +21,7 @@ export default async function PrivacyPage({
   const { data: memberships } = await supabase.from("tenant_members").select("tenant_id,role").eq("user_id", user.id);
   const adminMemberships = (memberships ?? []).filter((item) => item.role === "owner" || item.role === "admin");
   if (!adminMemberships.length) {
-    return <main className="dashboard"><section className="content"><h1>Privacy controls</h1><p className="muted">Only workspace owners and admins can view visitor records or manage retention and erasure.</p><Link href="/">Return to dashboard</Link></section></main>;
+    return <main className="dashboard"><section className="content"><h1>{translate(locale,"privacyTitle")}</h1><p className="muted">Only workspace owners and admins can view visitor records or manage retention and erasure.</p><Link href="/">Return to dashboard</Link></section></main>;
   }
 
   const tenantIds = [...new Set(adminMemberships.map((item) => item.tenant_id))];
@@ -42,7 +44,7 @@ export default async function PrivacyPage({
   return <main className="dashboard">
     <header className="topbar">
       <div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div>
-      <div className="user-area"><Link href="/">Dashboard</Link><Link href="/sources">Website sources</Link><Link href="/analytics">Analytics</Link><Link href="/leads">Leads &amp; CRM</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">Sign out</button></form></div>
+      <div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div>
     </header>
     <section className="content">
       <p className="eyebrow">PRIVACY · DATA GOVERNANCE</p>
