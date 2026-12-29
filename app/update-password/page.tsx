@@ -2,7 +2,6 @@ import Link from "next/link";
 import { updatePassword } from "@/app/actions";
 import { createClient } from "@/lib/supabase/server";
 import { getLocale, translate } from "@/lib/i18n";
-import { redirect } from "next/navigation";
 
 export default async function UpdatePassword({searchParams}:{searchParams:Promise<{error?:string}>}) {
  const {error}=await searchParams;
