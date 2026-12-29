@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptShopifyToken, validShopDomain, verifyShopifyWebhook } from "@/lib/shopify/security";
+import { fetchShopifyAppPricingSubscription, mapShopifyPlan } from "@/lib/shopify/partner";
 
 export const runtime = "nodejs";
 
@@ -86,36 +87,26 @@ export async function POST(request: NextRequest) {
       await admin.from("shopify_installations").delete().eq("shop_domain", shop);
       await admin.from("shopify_billing_subscriptions").delete().eq("shop_domain", shop);
     } else if (topic === "app_subscriptions/update") {
-      if (!installation) throw new Error("No active Shopify installation found");
-      const token = decryptShopifyToken(installation.encrypted_access_token);
-      const response = await fetch(`https://${shop}/admin/api/${installation.api_version}/graphql.json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-        body: JSON.stringify({ query: "query { currentAppInstallation { activeSubscriptions { id name status test currentPeriodEnd } } }" }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000)
-      });
-      if (!response.ok) throw new Error("Shopify subscription status query failed");
-      const result = await response.json() as { data?: { currentAppInstallation?: { activeSubscriptions?: Array<{ id: string; name: string; status: string; test: boolean; currentPeriodEnd?: string | null }> } }; errors?: unknown[] };
-      if (result.errors?.length) throw new Error("Shopify subscription status query returned errors");
-      const active = result.data?.currentAppInstallation?.activeSubscriptions?.[0];
-      if (!active) {
-        const subscriptionPayload = payload.app_subscription as { status?: string } | undefined;
-        const rawStatus = String(subscriptionPayload?.status || payload.status || "cancelled").toLowerCase();
-        const finalStatus = rawStatus === "declined" ? "declined" : rawStatus === "expired" ? "expired" : "cancelled";
-        const { error } = await admin.from("shopify_billing_subscriptions").update({ status: finalStatus, confirmation_url: null, updated_at: new Date().toISOString() }).eq("shop_domain", shop);
-        if (error) throw error;
-      } else {
-        const { data: currentPlan } = await admin.from("shopify_billing_subscriptions").select("plan_key").eq("shop_domain", shop).maybeSingle();
-        const inferredPlan = active.name.toLowerCase().includes("scale") ? "scale" : active.name.toLowerCase().includes("growth") ? "growth" : currentPlan?.plan_key || "starter";
-        const { error } = await admin.from("shopify_billing_subscriptions").upsert({
-          tenant_id: installation.tenant_id, shop_domain: shop, subscription_gid: active.id,
-          plan_key: inferredPlan, status: active.status.toLowerCase() === "active" ? "active" : "pending",
-          test_mode: active.test, current_period_end: active.currentPeriodEnd || null,
-          confirmation_url: null, updated_at: new Date().toISOString()
-        }, { onConflict: "shop_domain" });
-        if (error) throw error;
-      }
+      if (!installation?.shopify_shop_gid) throw new Error("Shopify store identity is missing");
+      const active = await fetchShopifyAppPricingSubscription(installation.shopify_shop_gid);
+      const planKey = active ? mapShopifyPlan(active.items) : "free";
+      const { error } = await admin.from("shopify_billing_subscriptions").upsert({
+        tenant_id: installation.tenant_id,
+        shop_domain: shop,
+        subscription_gid: null,
+        plan_key: planKey,
+        plan_handle: active?.items?.[0]?.handle || null,
+        status: active ? "active" : "expired",
+        billing_period: active?.billingPeriod || null,
+        current_period_start: active?.currentBillingCycle?.startTime || null,
+        current_period_end: active?.currentBillingCycle?.endTime || null,
+        trial_ends_at: active?.trialEndsAt || null,
+        cancel_at_end_of_cycle: Boolean(active?.cancelAtEndOfCycle),
+        confirmation_url: null,
+        test_mode: false,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "shop_domain" });
+      if (error) throw error;
     } else if (topic === "orders/create" || topic === "orders/updated") {
       if (!installation) throw new Error("No active Shopify installation found");
       const orderPayload = payload as OrderPayload;
