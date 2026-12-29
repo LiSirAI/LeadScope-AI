@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { decryptShopifyToken } from "@/lib/shopify/security";
+import { getShopifyAccessToken } from "@/lib/shopify/access-token";
 import { readLimitedBody } from "@/lib/read-limited-body";
 
 export const runtime = "nodejs";
@@ -37,13 +37,17 @@ export async function POST(request: NextRequest) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Shopify server integration is not configured." }, { status: 503 });
   const admin = createAdminClient();
   const { data: installation } = await admin.from("shopify_installations")
-    .select("tenant_id,shop_domain,encrypted_access_token,api_version,status")
+    .select("id,tenant_id,shop_domain,api_version,status")
     .eq("tenant_id", tenantId).eq("shop_domain", shop).eq("status", "active").maybeSingle();
   if (!installation) return NextResponse.json({ error: "No active Shopify connection found." }, { status: 404 });
 
   let token: string;
-  try { token = decryptShopifyToken(installation.encrypted_access_token); }
-  catch { return NextResponse.json({ error: "Shopify token could not be decrypted. Reconnect the store." }, { status: 503 }); }
+  try { token = await getShopifyAccessToken(installation.id); }
+  catch (error) {
+    return NextResponse.json({
+      error: error instanceof Error ? error.message : "Shopify access token is unavailable. Reconnect the store if necessary."
+    }, { status: 503 });
+  }
 
   let after: string | null = null;
   let synced = 0;
