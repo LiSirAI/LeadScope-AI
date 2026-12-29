@@ -105,7 +105,12 @@ export async function POST(request: NextRequest) {
   }
   if (!response.ok) return NextResponse.json({ error: "The AI provider rejected the request. Check server-side AI configuration." }, { status: 502 });
 
-  const result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+  let result: { choices?: Array<{ message?: { content?: string } }> };
+  try {
+    result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+  } catch {
+    return NextResponse.json({ error: "The AI provider returned an unreadable response." }, { status: 502 });
+  }
   const content = result.choices?.[0]?.message?.content?.trim();
   if (!content) return NextResponse.json({ error: "The AI provider returned empty content." }, { status: 502 });
 
