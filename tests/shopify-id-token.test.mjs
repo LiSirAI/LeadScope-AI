@@ -75,4 +75,6 @@ test("rejects non-HTTPS and non-Shopify destinations", () => {
   assert.equal(verifyShopifyIdToken(sign({ ...baseClaims, dest: http, iss: http + "/admin" }), secret, clientId, now), null);
   const external = "https://example.com";
   assert.equal(verifyShopifyIdToken(sign({ ...baseClaims, dest: external, iss: external + "/admin" }), secret, clientId, now), null);
+  const nonstandardPort = "https://demo-store.myshopify.com:444";
+  assert.equal(verifyShopifyIdToken(sign({ ...baseClaims, dest: nonstandardPort, iss: nonstandardPort + "/admin" }), secret, clientId, now), null);
 });
