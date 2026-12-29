@@ -1,0 +1,39 @@
+name: Shopify token maintenance
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shopify-token-maintenance
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      LEADSCOPE_BASE_URL: https://leadscope-ai.136515088.workers.dev
+      LEADSCOPE_CRON_SECRET: ${{ secrets.LEADSCOPE_CRON_SECRET }}
+    steps:
+      - name: Validate maintenance authorization
+        shell: bash
+        run: |
+          if [ -z "$LEADSCOPE_CRON_SECRET" ]; then
+            echo "::warning::Add LEADSCOPE_CRON_SECRET to GitHub Actions and Cloudflare Worker to enable scheduled Shopify token rotation."
+            exit 0
+          fi
+      - name: Refresh Shopify offline tokens nearing expiry
+        shell: bash
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --retry 2 --retry-delay 5 --max-time 60 \
+            -X POST \
+            -H "Authorization: Bearer $LEADSCOPE_CRON_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{}' \
+            "${LEADSCOPE_BASE_URL%/}/api/cron/shopify-token-maintenance"
