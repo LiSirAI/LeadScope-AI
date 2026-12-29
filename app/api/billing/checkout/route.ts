@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
     "metadata[plan_key]": plan,
     "subscription_data[metadata][tenant_id]": tenantId,
     "subscription_data[metadata][plan_key]": plan,
-    customer_email: user.email || ""
+    ...(currentSubscription?.stripe_customer_id ? { customer: currentSubscription.stripe_customer_id } : { customer_email: user.email || "" })
   });
   const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
