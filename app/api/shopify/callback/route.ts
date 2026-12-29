@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify did not return a valid access token." }, { status: 502 });
   }
 
-  const shopInfoResponse = await fetch(`https://${shop}/admin/api/${process.env.SHOPIFY_API_VERSION || "2026-01"}/graphql.json`, {
+  const shopInfoResponse = await fetch(`https://${shop}/admin/api/${process.env.SHOPIFY_API_VERSION || "2026-10"}/graphql.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tokenData.access_token },
     body: JSON.stringify({ query: "query { shop { id myshopifyDomain } }" }),
@@ -124,7 +124,7 @@ export async function GET(request: NextRequest) {
       store_handle: storeHandle,
       encrypted_access_token: encryptShopifyToken(tokenData.access_token),
       scopes: (tokenData.scope || "").split(",").map((scope) => scope.trim()).filter(Boolean),
-      api_version: process.env.SHOPIFY_API_VERSION || "2026-01",
+      api_version: process.env.SHOPIFY_API_VERSION || "2026-10",
       status: "active",
       uninstalled_at: null,
       updated_at: new Date().toISOString()
@@ -138,7 +138,7 @@ export async function GET(request: NextRequest) {
   let webhookStatus = "pending";
   try {
     const webhookUrl = `${siteUrl.replace(/\/$/, "")}/api/shopify/webhooks`;
-    const version = process.env.SHOPIFY_API_VERSION || "2026-01";
+    const version = process.env.SHOPIFY_API_VERSION || "2026-10";
     // App-level mandatory compliance webhooks must be configured in Shopify Dev Dashboard/app config, not per-shop GraphQL.
     const topics = ["APP_UNINSTALLED", "ORDERS_CREATE", "ORDERS_UPDATED"];
     let allRegistered = true;
