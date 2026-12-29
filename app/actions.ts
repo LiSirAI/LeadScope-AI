@@ -162,6 +162,9 @@ export async function createLead(formData: FormData) {
   if (!store) redirect("/leads?error=Invalid%20website%20source");
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/leads?error=Lead%20quota%20service%20is%20not%20configured");
   const admin = createAdminClient();
+  // Capture the UTC quota month before reserving usage so a month boundary
+  // cannot make a failed lead insert refund the following month's allowance.
+  const usagePeriodStart = `${new Date().toISOString().slice(0, 7)}-01`;
   const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
     p_tenant_id: tenantId, p_metric_key: "leads", p_quantity: 1
   });
@@ -172,7 +175,16 @@ export async function createLead(formData: FormData) {
     source: "manual", status: "new",
     contact_data: { name: name || null, email: email || null, phone: phone || null }
   });
-  if (error) redirect("/leads?error=" + encodeURIComponent(error.message));
+  if (error) {
+    const { data: refunded, error: refundError } = await admin.rpc("refund_workspace_usage", {
+      p_tenant_id: tenantId,
+      p_metric_key: "leads",
+      p_period_start: usagePeriodStart,
+      p_quantity: 1
+    });
+    const quotaWarning = refundError || refunded !== true ? " Lead quota refund is pending; contact support if the allowance does not recover." : "";
+    redirect("/leads?error=" + encodeURIComponent(error.message + quotaWarning));
+  }
   redirect("/leads?created=1");
 }
 
