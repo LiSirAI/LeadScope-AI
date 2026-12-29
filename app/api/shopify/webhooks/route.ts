@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
         (orderPayload.id ? `gid://shopify/Order/${orderPayload.id}` : "");
       const amount = Number(orderPayload.total_price);
       const currency = (orderPayload.currency || "").toUpperCase();
-      if (!/^gid:\/\/shopify\/Order\/\\d+$/.test(orderId) ||
+      if (!/^gid:\/\/shopify\/Order\/\d+$/.test(orderId) ||
           typeof orderPayload.name !== "string" || !orderPayload.name ||
           typeof orderPayload.created_at !== "string" || !Number.isFinite(Date.parse(orderPayload.created_at)) ||
           typeof orderPayload.updated_at !== "string" || !Number.isFinite(Date.parse(orderPayload.updated_at)) ||
