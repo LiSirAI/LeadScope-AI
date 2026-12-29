@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     shop_domain: shop,
     subscription_gid: null,
     plan_key: mapShopifyPlan(active.items),
-    plan_handle: active.items?.[0]?.handle || null,
+    plan_handle: shopifyPlanHandle(active.items),
     status: "active",
     billing_period: active.billingPeriod,
     current_period_start: active.currentBillingCycle?.startTime || null,
