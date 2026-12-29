@@ -40,13 +40,14 @@ export async function POST(request: NextRequest) {
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Billing storage is not configured." }, { status: 500 });
   const admin = createAdminClient();
-  const { error: insertError } = await admin.from("stripe_webhook_events").insert({ event_id: event.id, event_type: event.type });
-  if (insertError?.code === "23505") {
-    const { data: existing } = await admin.from("stripe_webhook_events").select("processed_at").eq("event_id", event.id).maybeSingle();
-    if (existing?.processed_at) return NextResponse.json({ received: true, duplicate: true });
-  } else if (insertError) {
-    return NextResponse.json({ error: "Event receipt could not be stored." }, { status: 500 });
-  }
+  const { data: claim, error: claimError } = await admin.rpc("claim_stripe_webhook_event", {
+    p_event_id: event.id,
+    p_event_type: event.type
+  });
+  if (claimError) return NextResponse.json({ error: "Event receipt could not be claimed safely." }, { status: 500 });
+  if (claim === "processed") return NextResponse.json({ received: true, duplicate: true });
+  if (claim === "in_progress") return NextResponse.json({ error: "Event is already being processed; retry delivery." }, { status: 503 });
+  if (claim !== "claimed") return NextResponse.json({ error: "Event processing claim was not acquired." }, { status: 500 });
 
   const object = event.data.object;
   const metadata = (object.metadata || {}) as Record<string, string>;
@@ -83,10 +84,11 @@ export async function POST(request: NextRequest) {
       const { error } = await admin.from("workspace_subscriptions").update({ status: "active", updated_at: new Date().toISOString() }).eq("stripe_subscription_id", subscriptionId);
       if (error) throw error;
     }
-    const { error: processedError } = await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString() }).eq("event_id", event.id);
+    const { error: processedError } = await admin.from("stripe_webhook_events").update({ processed_at: new Date().toISOString(), processing_started_at: null }).eq("event_id", event.id);
     if (processedError) throw processedError;
     return NextResponse.json({ received: true });
   } catch {
+    await admin.from("stripe_webhook_events").update({ processing_started_at: null }).eq("event_id", event.id);
     return NextResponse.json({ error: "Stripe event processing failed; delivery may be retried." }, { status: 500 });
   }
 }
