@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { validShopDomain } from "@/lib/shopify/security";
 
 export type ShopifyIdTokenClaims = {
   iss: string;
@@ -65,7 +64,7 @@ export function verifyShopifyIdToken(
       typeof nbf !== "number" || !Number.isFinite(nbf)) return null;
 
   if (aud !== clientId || exp <= nowSeconds || nbf > nowSeconds) return null;
-  if (typeof iat === "number" && (!Number.isFinite(iat) || iat > nowSeconds + 60)) return null;
+  if (iat !== undefined && (typeof iat !== "number" || !Number.isFinite(iat) || iat > nowSeconds + 60)) return null;
 
   let destination: URL;
   try {
@@ -74,7 +73,7 @@ export function verifyShopifyIdToken(
     return null;
   }
   if (destination.protocol !== "https:" || destination.origin !== dest ||
-      !validShopDomain(destination.hostname) || iss !== dest + "/admin") return null;
+      !/^[a-z0-9][a-z0-9-]*\\.myshopify\\.com$/i.test(destination.hostname) || iss !== dest + "/admin") return null;
 
   return {
     iss,
