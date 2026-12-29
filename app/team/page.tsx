@@ -30,7 +30,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   ]);
   const members = (memberRows ?? []) as Member[];
   const invitations = (invitationRows ?? []) as Invitation[];
-  const admin = canManage ? createAdminClient() : null;
+  let admin: ReturnType<typeof createAdminClient> | null = null;
+  if (canManage && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    try { admin = createAdminClient(); } catch { admin = null; }
+  }
   const inviteUrl = params.invite && params.invite.startsWith((process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\\/$/, "") + "/team/accept?token=") ? params.invite : null;
   let emailById: Record<string,string> = {};
   if (admin) {
