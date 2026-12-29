@@ -53,7 +53,7 @@ Public/runtime text variables:
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
 - `OPENAI_MODEL` (optional; defaults to `gpt-4.1-mini`)
 - `SHOPIFY_API_KEY` (Shopify app client ID)
-- `SHOPIFY_API_VERSION` (optional; defaults to `2026-01`)
+- `SHOPIFY_API_VERSION` (optional; defaults to `2026-10`)
 - `SHOPIFY_SCOPES` (optional; defaults to `read_orders`)
 - `SHOPIFY_PARTNER_API_VERSION` (optional; defaults to `2026-10`)
 - `SHOPIFY_PARTNER_ID`
