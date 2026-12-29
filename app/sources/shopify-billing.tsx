@@ -12,7 +12,7 @@ type StatusResult = {
   error?: string;
 };
 
-export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, status }: { workspaceId: string; shopDomain: string; currentPlan: string; status: string }) {
+export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, status, pricingConfigured, partnerConfigured }: { workspaceId: string; shopDomain: string; currentPlan: string; status: string; pricingConfigured: boolean; partnerConfigured: boolean }) {
   const [plan, setPlan] = useState(currentPlan);
   const [billingStatus, setBillingStatus] = useState(status);
   const [periodEnd, setPeriodEnd] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
     }
   }, [workspaceId, shopDomain]);
 
-  useEffect(() => { void refreshStatus(); }, [refreshStatus]);
+  useEffect(() => { if (partnerConfigured) void refreshStatus(); else setError("Shopify Partner API credentials are not configured; subscription status cannot be verified yet."); }, [refreshStatus, partnerConfigured]);
 
   async function openPricing() {
     setBusy(true); setError(""); setSuccess("");
@@ -74,11 +74,12 @@ export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, s
   }
 
   return <div className="shopify-billing-control">
+    {!pricingConfigured && <p className="notice">Shopify App Pricing is not configured. Set the public app handle before enabling plan selection.</p>}
     <p className="fineprint">Shopify App Pricing: <strong>{plan}</strong> · {billingStatus}{cancelAtEnd ? " · cancellation scheduled" : ""}</p>
     {periodEnd && <p className="fineprint">Current paid period ends {new Date(periodEnd).toLocaleDateString()}.</p>}
     <div className="team-actions">
-      <button className="primary" type="button" disabled={busy} onClick={openPricing}>Choose or change plan in Shopify ↗</button>
-      {billingStatus === "active" && !cancelAtEnd && <button className="ghost-button" type="button" disabled={busy} onClick={cancel}>Cancel at period end</button>}
+      <button className="primary" type="button" disabled={busy || !pricingConfigured} onClick={openPricing}>Choose or change plan in Shopify ↗</button>
+      {billingStatus === "active" && !cancelAtEnd && <button className="ghost-button" type="button" disabled={busy || !partnerConfigured} onClick={cancel}>Cancel at period end</button>}
     </div>
     {busy && <p className="fineprint">Connecting to Shopify…</p>}
     {error && <p className="notice error">{error}</p>}
