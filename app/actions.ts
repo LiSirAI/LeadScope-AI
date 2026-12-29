@@ -27,7 +27,7 @@ export async function signUp(formData: FormData) {
     redirect("/signup?error=Please%20enter%20a%20valid%20email%20and%20a%20password%20of%20at%20least%208%20characters");
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
