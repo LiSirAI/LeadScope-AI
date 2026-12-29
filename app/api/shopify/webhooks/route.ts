@@ -84,6 +84,15 @@ export async function POST(request: NextRequest) {
       await admin.from("shopify_installations").delete().eq("shop_domain", shop);
     } else if (topic === "orders/create" || topic === "orders/updated") {
       if (!installation) throw new Error("No active Shopify installation found");
+      const { data: quotaAllowed, error: quotaError } = await admin.rpc("consume_workspace_usage", {
+        p_tenant_id: installation.tenant_id, p_metric_key: "shopify_orders_synced", p_quantity: 1
+      });
+      if (quotaError) throw new Error("Shopify usage quota check failed");
+      if (!quotaAllowed) {
+        await admin.from("shopify_webhook_events").update({ processing_status: "ignored", processed_at: new Date().toISOString() })
+          .eq("shop_domain", shop).eq("delivery_id", deliveryId);
+        return NextResponse.json({ received: true, quotaLimitReached: true });
+      }
       const orderPayload = payload as OrderPayload;
       const orderId = orderPayload.admin_graphql_api_id || (orderPayload.id ? `gid://shopify/Order/${orderPayload.id}` : "");
       if (!orderId) throw new Error("Order ID missing");
