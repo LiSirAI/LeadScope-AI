@@ -68,6 +68,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const admin = createAdminClient();
+    const { data: existingInstallation, error: existingError } = await admin.from("shopify_installations")
+      .select("tenant_id").eq("shop_domain", shop).maybeSingle();
+    if (existingError) throw existingError;
+    if (existingInstallation && existingInstallation.tenant_id !== tenantId) {
+      clearState();
+      return NextResponse.json({ error: "This Shopify store is already linked to another LeadScope workspace. Contact support before moving it." }, { status: 409 });
+    }
     const { error } = await admin.from("shopify_installations").upsert({
       tenant_id: tenantId,
       shop_domain: shop,
