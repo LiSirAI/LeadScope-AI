@@ -10,11 +10,28 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const shop = (request.nextUrl.searchParams.get("shop") || "").toLowerCase();
   if (!validShopDomain(shop)) return NextResponse.redirect(new URL("/sources?error=Invalid%20Shopify%20welcome%20link", request.url));
+
+  // Require a signed-in workspace administrator before using privileged
+  // Partner API credentials or writing subscription state.
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    const login = new URL("/login", request.url);
+    login.searchParams.set("next", `/api/shopify/billing/return?shop=${shop}`);
+    return NextResponse.redirect(login);
+  }
+
   if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.redirect(new URL("/sources?error=Shopify%20billing%20storage%20unavailable", request.url));
   const admin = createAdminClient();
   const { data: installation } = await admin.from("shopify_installations")
     .select("tenant_id,shopify_shop_gid").eq("shop_domain", shop).eq("status", "active").maybeSingle();
   if (!installation?.shopify_shop_gid) return NextResponse.redirect(new URL("/sources?error=Shopify%20store%20not%20connected", request.url));
+
+  const { data: membership } = await supabase.from("tenant_members").select("role")
+    .eq("tenant_id", installation.tenant_id).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin"].includes(membership.role)) {
+    return NextResponse.redirect(new URL("/sources?error=Shopify%20billing%20permission%20denied", request.url));
+  }
 
   let active;
   try { active = await fetchShopifyAppPricingSubscription(installation.shopify_shop_gid); }
@@ -39,13 +56,5 @@ export async function GET(request: NextRequest) {
   }, { onConflict: "shop_domain" });
   if (error) return NextResponse.redirect(new URL("/sources?error=Could%20not%20save%20Shopify%20subscription", request.url));
 
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.redirect(new URL("/login?next=" + encodeURIComponent("/sources?shopify_billing=active"), request.url));
-  }
-  const { data: membership } = await supabase.from("tenant_members").select("tenant_id")
-    .eq("tenant_id", installation.tenant_id).eq("user_id", user.id).maybeSingle();
-  if (!membership) return NextResponse.redirect(new URL("/?error=Shopify%20subscription%20was%20saved%20but%20workspace%20access%20is%20missing", request.url));
   return NextResponse.redirect(new URL("/sources?shopify_billing=active", request.url));
 }
