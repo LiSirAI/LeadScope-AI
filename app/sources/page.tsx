@@ -8,6 +8,7 @@ import SourceSetupTools from "@/app/sources/source-tools";
 import ShopifySync from "@/app/sources/shopify-sync";
 import ShopifyBillingActions from "@/app/sources/shopify-billing";
 import { getLocale, translate } from "@/lib/i18n";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 type Membership = { tenant_id: string; role: string };
 type Tenant = { id: string; name: string; created_at: string };
@@ -30,8 +31,22 @@ type SourcesProps = {
 export default async function WebsiteSources({ searchParams }: SourcesProps) {
   const params = await searchParams;
   const locale = await getLocale();
-  const shopifyConfigured = Boolean(process.env.SHOPIFY_API_KEY && process.env.SHOPIFY_API_SECRET && process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const trackerBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://leadscope-ai.136515088.workers.dev").replace(/\/+$/, "");
+  const shopifyConfigured = Boolean(
+    getRuntimeSecret("SHOPIFY_API_KEY") &&
+    getRuntimeSecret("SHOPIFY_API_SECRET") &&
+    getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY") &&
+    getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")
+  );
+  const serviceRoleConfigured = Boolean(getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY"));
+  const rateLimitConfigured = Boolean(getRuntimeSecret("LEADSCOPE_RATE_LIMIT_SECRET"));
+  const turnstileConfigured = Boolean(getRuntimeSecret("TURNSTILE_SECRET_KEY") && getRuntimeSecret("NEXT_PUBLIC_TURNSTILE_SITE_KEY"));
+  const shopifyAppHandleConfigured = Boolean(getRuntimeSecret("SHOPIFY_APP_HANDLE"));
+  const shopifyPartnerConfigured = Boolean(
+    getRuntimeSecret("SHOPIFY_PARTNER_ID") &&
+    getRuntimeSecret("SHOPIFY_APP_GID") &&
+    getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN")
+  );
+  const trackerBaseUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || "https://leadscope-ai.136515088.workers.dev").replace(/\\/+$/, "");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -80,7 +95,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
     stores = (storeData ?? []) as WebsiteStore[];
     storeError = storeQueryError?.message ?? null;
 
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (serviceRoleConfigured) {
       try {
         const admin = createAdminClient();
         const { data: connectedRows } = await admin.from("shopify_installations")
@@ -113,8 +128,8 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         <section className="setup-card tracking-overview">
           <h2>{translate(locale,"trackingControls")}</h2>
           <p className="muted">After a website is registered, its card below displays the installation snippet, consent requirements, current tracking status, and Enable/Disable control.</p>
-          {!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.LEADSCOPE_RATE_LIMIT_SECRET ? <p className="notice">Website event collection is fail-closed until SUPABASE_SERVICE_ROLE_KEY and LEADSCOPE_RATE_LIMIT_SECRET are configured on the server.</p> : null}
-          {!process.env.TURNSTILE_SECRET_KEY || !process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? <p className="notice">Public lead capture remains disabled until both Cloudflare Turnstile keys are configured.</p> : null}
+          {!serviceRoleConfigured || !rateLimitConfigured ? <p className="notice">Website event collection is fail-closed until SUPABASE_SERVICE_ROLE_KEY and LEADSCOPE_RATE_LIMIT_SECRET are configured on the server.</p> : null}
+          {!turnstileConfigured ? <p className="notice">Public lead capture remains disabled until both Cloudflare Turnstile keys are configured.</p> : null}
           <nav className="tracking-overview-steps" aria-label="Website tracking setup steps"><Link className="tracking-step-link" href="#add-website">1. Add website <span>↓</span></Link><Link className="tracking-step-link" href="#install-code">2. Copy install code <span>↓</span></Link><Link className="tracking-step-link" href="#connect-consent">3. Connect consent <span>↓</span></Link><Link className="tracking-step-link" href="#tracking-control">4. Enable tracking <span>↓</span></Link></nav>
         </section>
 
@@ -143,7 +158,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
             <label>{translate(locale,"shopifyDomain")}<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
             <button className="primary" type="submit" disabled={!shopifyConfigured}>{translate(locale,"connectShopifyButton")} ↗</button>
           </form>
-          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(process.env.SHOPIFY_APP_HANDLE && process.env.SUPABASE_SERVICE_ROLE_KEY)} partnerConfigured={Boolean(process.env.SHOPIFY_PARTNER_ID && process.env.SHOPIFY_APP_GID && process.env.SHOPIFY_PARTNER_API_TOKEN)}/></article>)}</div>}
+          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(shopifyAppHandleConfigured && serviceRoleConfigured)} partnerConfigured={shopifyPartnerConfigured}/></article>)}</div>}
           <p className="fineprint">Shopify Dev Dashboard credentials and an encryption key must be configured on the server before connecting. Public App Store release also requires Shopify review and any required protected-customer-data approval.</p>
         </section>
 
