@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
-import { eraseVisitorData, setStoreAnalyticsRetention, signOut } from "@/app/actions";
+import { eraseVisitorData, setStoreAnalyticsRetention } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 
 type Store = { id: string; tenant_id: string; name: string; domain: string | null; analytics_retention_days: number };
@@ -42,10 +43,7 @@ export default async function PrivacyPage({
   const storeName = (storeId: string) => stores.find((store) => store.id === storeId)?.name ?? "Website";
 
   return <main className="dashboard">
-    <header className="topbar">
-      <div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div>
-      <div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div>
-    </header>
+    <AppNavigation email={user.email ?? ""} activePath="/privacy" />
     <section className="content">
       <p className="eyebrow">PRIVACY · DATA GOVERNANCE</p>
       <h1>{translate(locale,"privacyTitle")}</h1>
