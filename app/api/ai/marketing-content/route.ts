@@ -123,10 +123,10 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
         temperature: 0.65,
-        max_tokens: 900,
+        max_tokens: 1800,
         messages: [{ role: "user", content: prompt }]
       }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(30000),
       cache: "no-store"
     });
   } catch {
