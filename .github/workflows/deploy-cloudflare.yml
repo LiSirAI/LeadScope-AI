@@ -138,6 +138,11 @@ jobs:
           } else {
             console.log("Worker confirms LEADSCOPE_CRON_SECRET is present (value not exposed).");
           }
+          if (health.checks?.supabaseAdminServiceRoleConfigured !== true) {
+            console.log("::warning::SUPABASE_SERVICE_ROLE_KEY is not available to the running Worker. Admin-backed features such as lead quotas and Shopify maintenance may fail.");
+          } else {
+            console.log("Worker confirms SUPABASE_SERVICE_ROLE_KEY is present (value not exposed).");
+          }
           NODE
               exit 0
             fi
