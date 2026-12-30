@@ -32,3 +32,13 @@ test("Protected-data webhook gaps are reported as partial maintenance, not a tok
   assert.match(source, /webhookStatus:\s*webhookFailed\s*\?\s*"partial"\s*:\s*"ok"/);
   assert.match(source, /status:\s*refreshFailed\s*\?\s*500\s*:\s*200/);
 });
+
+
+test("Sources page reads server secrets from Cloudflare runtime bindings", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/sources/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /import \{ getRuntimeSecret \} from "@\/lib\/cloudflare-env"/);
+  assert.match(source, /getRuntimeSecret\("SHOPIFY_API_KEY"\)/);
+  assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.doesNotMatch(source, /process\.env\.(?:SHOPIFY_API_KEY|SHOPIFY_API_SECRET|SHOPIFY_TOKEN_ENCRYPTION_KEY|SUPABASE_SERVICE_ROLE_KEY|LEADSCOPE_RATE_LIMIT_SECRET)/);
+});
