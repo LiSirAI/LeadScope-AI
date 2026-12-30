@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getLocale, translate } from "@/lib/i18n";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 import CampaignBuilder from "./campaign-builder";
 import MarketingContentStudio from "./marketing-content-studio";
 
@@ -53,7 +54,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   // Do not tell users to connect Shopify when the privileged lookup is unavailable.
   let hasShopify: boolean | null = null;
   let shopifyLookupError: { message: string } | null = null;
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) {
     const admin = createAdminClient();
     const { data: installations, error } = await admin.from("shopify_installations")
       .select("shop_domain").eq("tenant_id", tenantId).eq("status", "active").limit(1);

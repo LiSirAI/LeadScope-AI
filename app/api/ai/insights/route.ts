@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
     shopifyOrders: countQueries[4].count ?? 0
   };
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = getRuntimeSecret("OPENAI_API_KEY");
   if (!apiKey) {
     return NextResponse.json({
       error: "AI analysis is not configured yet. Add OPENAI_API_KEY to the server environment to enable it.",
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) {
     return NextResponse.json({ error: "AI usage protection is not configured on the server." }, { status: 503 });
   }
   const admin = createAdminClient();

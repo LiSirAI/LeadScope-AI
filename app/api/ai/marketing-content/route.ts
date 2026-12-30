@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,8 +50,8 @@ export async function POST(request: NextRequest) {
     .select("role").eq("tenant_id", workspaceId).eq("user_id", user.id).maybeSingle();
   if (membershipError || !membership) return NextResponse.json({ error: "Workspace access denied." }, { status: 403 });
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  const apiKey = getRuntimeSecret("OPENAI_API_KEY");
+  if (!apiKey || !getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) {
     return NextResponse.json({ error: "AI content generation is not configured on the server.", code: "AI_NOT_CONFIGURED" }, { status: 503 });
   }
 
