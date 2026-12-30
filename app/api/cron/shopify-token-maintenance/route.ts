@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (new URL(request.url).searchParams.get("auth_check") === "1") {
     return NextResponse.json({ authorized: true }, { headers: { "Cache-Control": "no-store" } });
   }
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) {
     return NextResponse.json({ error: "Maintenance service is not configured." }, { status: 503 });
   }
 
