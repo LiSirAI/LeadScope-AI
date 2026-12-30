@@ -15,7 +15,7 @@ type Lead = {
 };
 type Note = { id: string; lead_id: string; body: string; created_at: string };
 
-export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ error?: string; created?: string; updated?: string; note_added?: string; erased?: string; workspace?: string; q?: string; priority?: string }> }) {
+export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ error?: string; created?: string; updated?: string; note_added?: string; erased?: string; workspace?: string; q?: string; priority?: string; status?: string }> }) {
   const params = await searchParams;
   const locale = await getLocale();
   const supabase = await createClient();
@@ -44,6 +44,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   let leadQuery = supabase.from("leads").select("id,tenant_id,store_id,full_name,email,phone,message,source,status,created_at,updated_at").eq("tenant_id", tenantId).neq("status","deleted").order("created_at", { ascending: false }).limit(200);
   const q = (params.q ?? "").replace(/[(),%]/g, " ").trim().slice(0,100);
   if (q) leadQuery = leadQuery.or(`full_name.ilike.%${q}%,email.ilike.%${q}%,phone.ilike.%${q}%`);
+  const allowedStatuses = ["new", "contacted", "qualified", "won", "lost"];
+  const selectedStatus = allowedStatuses.includes(params.status ?? "") ? params.status! : "";
+  if (selectedStatus) leadQuery = leadQuery.eq("status", selectedStatus);
   const { data: leadRows, error: leadError } = await leadQuery;
   const leads = (leadRows ?? []) as Lead[];
   const { data: noteRows } = leads.length ? await supabase.from("lead_notes").select("id,lead_id,body,created_at").in("lead_id", leads.map((l) => l.id)).order("created_at", { ascending: false }) : { data: [] as Note[] };
@@ -85,7 +88,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       {params.created && <p className="notice success">Lead created.</p>}
       {params.updated && <p className="notice success">Lead status updated.</p>}
       {params.note_added && <p className="notice success">Follow-up note saved.</p>}{params.erased && <p className="notice success">Lead personal data erased. Non-identifying conversion totals were retained.</p>}
-      <form method="get" className="workspace-filter"><label htmlFor="workspace">{translate(locale,"workspace")}</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><input name="q" defaultValue={q} placeholder={translate(locale,"searchLeads")} /><label htmlFor="priority-filter">Follow-up priority</label><select id="priority-filter" name="priority" defaultValue={["high","medium","low"].includes(params.priority ?? "") ? params.priority : ""}><option value="">All priorities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><button className="ghost-button">{translate(locale,"filter")}</button><a className="action-link" href={`/api/leads/export?workspace=${encodeURIComponent(tenantId)}`}>{translate(locale,"exportCsv")} ↓</a></form>
+      <form method="get" className="workspace-filter"><label htmlFor="workspace">{translate(locale,"workspace")}</label><select id="workspace" name="workspace" defaultValue={tenantId}>{tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select><input name="q" defaultValue={q} placeholder={translate(locale,"searchLeads")} /><label htmlFor="status-filter">Lead status</label><select id="status-filter" name="status" defaultValue={selectedStatus}><option value="">All statuses</option><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="won">Won</option><option value="lost">Lost</option></select><label htmlFor="priority-filter">Follow-up priority</label><select id="priority-filter" name="priority" defaultValue={["high","medium","low"].includes(params.priority ?? "") ? params.priority : ""}><option value="">All priorities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><button className="ghost-button">{translate(locale,"filter")}</button><a className="action-link" href={`/api/leads/export?workspace=${encodeURIComponent(tenantId)}`}>{translate(locale,"exportCsv")} ↓</a></form>
       <p className="fineprint">Pipeline totals cover the entire workspace. The customer list below shows up to 200 matching records per search.</p>
       {countError && <p className="notice error">Some pipeline totals could not be loaded: {countError.message}</p>}
       <div className="metrics-grid">
