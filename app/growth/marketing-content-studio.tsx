@@ -35,7 +35,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ workspaceId, language, type, productName, audience, features, offer, tone, platforms })
       });
-      const data = await response.json() as { content?: string; error?: string };
+      const data = await response.json() as { content?: string; error?: string; generatedAt?: string };
       if (!response.ok) throw new Error(data.error || "Generation failed.");
       setResult(data.content || "");
       setGeneratedAt(data.generatedAt || new Date().toISOString());

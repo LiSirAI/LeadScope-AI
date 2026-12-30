@@ -59,4 +59,4 @@ jobs:
         env:
           SHOPIFY_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SHOPIFY_SERVICE_ACCOUNT_TOKEN }}
           SHOPIFY_FLAG_NO_ANALYTICS: "1"
-        run: shopify app deploy --allow-updates --no-release
+        run: shopify app deploy --no-release
