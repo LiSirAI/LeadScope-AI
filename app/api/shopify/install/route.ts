@@ -29,8 +29,7 @@ export async function GET(request: NextRequest) {
 
   const requiredConfig = {
     SHOPIFY_API_KEY: getRuntimeSecret("SHOPIFY_API_KEY"),
-    SHOPIFY_API_SECRET: getRuntimeSecret("SHOPIFY_API_SECRET"),
-    NEXT_PUBLIC_SITE_URL: getRuntimeSecret("NEXT_PUBLIC_SITE_URL")
+    SHOPIFY_API_SECRET: getRuntimeSecret("SHOPIFY_API_SECRET")
   };
   const missingConfig = Object.entries(requiredConfig)
     .filter(([, value]) => !value)
@@ -42,7 +41,8 @@ export async function GET(request: NextRequest) {
     }, { status: 503 });
   }
   const clientId = requiredConfig.SHOPIFY_API_KEY!;
-  const siteUrl = requiredConfig.NEXT_PUBLIC_SITE_URL!;
+  // Use the active app origin when NEXT_PUBLIC_SITE_URL is not explicitly set.
+  const siteUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || request.nextUrl.origin).replace(/\/+$/, "");
   const secret = requiredConfig.SHOPIFY_API_SECRET!;
 
   const state = createOAuthState();
