@@ -20,6 +20,10 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       LEADSCOPE_CRON_SECRET: ${{ secrets.LEADSCOPE_CRON_SECRET }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      LEADSCOPE_RATE_LIMIT_SECRET: ${{ secrets.LEADSCOPE_RATE_LIMIT_SECRET }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SHOPIFY_API_SECRET: ${{ secrets.SHOPIFY_API_SECRET }}
+      SHOPIFY_TOKEN_ENCRYPTION_KEY: ${{ secrets.SHOPIFY_TOKEN_ENCRYPTION_KEY }}
       CLOUDFLARE_ACCOUNT_ID: 625baf572110bc3af82090164cb4bc1d
       NEXT_PUBLIC_SUPABASE_URL: https://iiqoiyoyzociltokosdw.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0oOKRRZ4zHZntHFSOwAmyg_Hdt88BIk
@@ -96,6 +100,30 @@ jobs:
             exit 0
           fi
           printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name leadscope-ai
+      - name: Bind optional application secrets to production Worker
+        shell: bash
+        run: |
+          bind_optional_secret() {
+            name="$1"
+            value="$2"
+            if [ -z "$value" ]; then
+              echo "::warning::GitHub Actions secret $name is not configured; its production feature remains unavailable."
+              return 0
+            fi
+            printf '%s' "$value" | npx wrangler secret put "$name" --name leadscope-ai
+          }
+          if [ -n "$LEADSCOPE_RATE_LIMIT_SECRET" ] && [ "${#LEADSCOPE_RATE_LIMIT_SECRET}" -lt 32 ]; then
+            echo "::error::LEADSCOPE_RATE_LIMIT_SECRET must be at least 32 characters."
+            exit 1
+          fi
+          if [ -n "$SHOPIFY_TOKEN_ENCRYPTION_KEY" ]; then
+            node -e 'if (Buffer.from(process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY, "base64").length !== 32) { console.error("SHOPIFY_TOKEN_ENCRYPTION_KEY must be base64-encoded 32-byte key."); process.exit(1); }'
+          fi
+          bind_optional_secret LEADSCOPE_RATE_LIMIT_SECRET "$LEADSCOPE_RATE_LIMIT_SECRET"
+          bind_optional_secret OPENAI_API_KEY "$OPENAI_API_KEY"
+          bind_optional_secret SHOPIFY_API_SECRET "$SHOPIFY_API_SECRET"
+          bind_optional_secret SHOPIFY_TOKEN_ENCRYPTION_KEY "$SHOPIFY_TOKEN_ENCRYPTION_KEY"
+
       - name: Diagnose Cloudflare Builds GitHub integration
         shell: bash
         continue-on-error: true
