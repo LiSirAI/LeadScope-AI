@@ -1,16 +1,11 @@
 name: Shopify token maintenance
 
 on:
-  # Execute immediately when this workflow configuration changes.
-  # Post-deploy run verifies token maintenance and shop-specific webhook reconciliation on the live Worker.
-  # Re-run this workflow after the request-origin fallback is deployed.
-  push:
+  # Run only after a successful Worker deployment to avoid testing the previous release.
+  workflow_run:
+    workflows: ["Deploy LeadScope AI to Cloudflare Workers"]
+    types: [completed]
     branches: [main]
-    paths:
-      - ".github/workflows/shopify-token-maintenance.yml"
-      - "app/api/cron/shopify-token-maintenance/route.ts"
-      - "lib/shopify/access-token.ts"
-      - "lib/shopify/webhooks.ts"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
@@ -24,6 +19,7 @@ concurrency:
 
 jobs:
   refresh:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
