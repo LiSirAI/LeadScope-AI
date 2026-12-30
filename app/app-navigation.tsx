@@ -10,13 +10,15 @@ export default async function AppNavigation({
   activePath: string;
 }) {
   const locale = await getLocale();
-  const moreLabel = locale === "zh" ? "更多" : locale === "de" ? "Mehr" : "More";
   const navItems = [
-    { href: "/sources", label: translate(locale, "sources") },
-    { href: "/growth", label: translate(locale, "growth") },
-    { href: "/privacy", label: translate(locale, "privacy") },
-    { href: "/team", label: translate(locale, "team") },
-    { href: "/billing", label: translate(locale, "billing") }
+    { href: "/", key: "dashboard" },
+    { href: "/leads", key: "leads" },
+    { href: "/analytics", key: "analytics" },
+    { href: "/sources", key: "sources" },
+    { href: "/growth", key: "growth" },
+    { href: "/privacy", key: "privacy" },
+    { href: "/team", key: "team" },
+    { href: "/billing", key: "billing" }
   ];
 
   return (
@@ -27,19 +29,11 @@ export default async function AppNavigation({
       </Link>
       <div className="app-nav-right">
         <nav className="app-primary-nav" aria-label="Main navigation">
-          <Link href="/" aria-current={activePath === "/" ? "page" : undefined}>{translate(locale, "dashboard")}</Link>
-          <Link href="/leads" aria-current={activePath === "/leads" ? "page" : undefined}>{translate(locale, "leads")}</Link>
-          <Link href="/analytics" aria-current={activePath === "/analytics" ? "page" : undefined}>{translate(locale, "analytics")}</Link>
-          <details className="app-nav-more">
-            <summary>{moreLabel}</summary>
-            <div className="app-nav-menu">
-              {navItems.map((item) => (
-                <Link key={item.href} href={item.href} aria-current={activePath === item.href ? "page" : undefined}>
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          </details>
+          {navItems.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={activePath === item.href ? "page" : undefined}>
+              {translate(locale, item.key)}
+            </Link>
+          ))}
         </nav>
         <div className="app-account">
           <span className="app-account-email" title={email}>{email}</span>

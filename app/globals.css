@@ -170,8 +170,8 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 /* Compact, consistent app navigation */
 .app-topbar{position:relative;z-index:20;min-height:78px;flex-wrap:wrap}
 .app-brand{flex-shrink:0;color:#edf4ff;text-decoration:none}
-.app-nav-right{display:flex;align-items:center;justify-content:flex-end;gap:22px;min-width:0}
-.app-primary-nav{display:flex;align-items:center;gap:6px}
+.app-nav-right{display:flex;align-items:center;justify-content:flex-end;gap:22px;min-width:0;flex-wrap:wrap}
+.app-primary-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;row-gap:2px}
 .app-primary-nav>a,.app-nav-more>summary{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border:1px solid transparent;border-radius:10px;color:#b9c8dc;font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer;list-style:none}
 .app-nav-more>summary::-webkit-details-marker{display:none}
 .app-primary-nav>a:hover,.app-nav-more>summary:hover{background:#ffffff0b;color:#fff;text-decoration:none}
