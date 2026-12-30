@@ -39,3 +39,22 @@ test("merchant sources dashboard does not expose developer installation snippets
   assert.match(source, /no installation code is shown in this dashboard/i);
   assert.match(source, /tracking remains OFF until installation and consent handling have been completed/i);
 });
+
+
+test("Shopify and website source screens have complete English, German and Chinese copy", async () => {
+  const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
+  const sources = await readFile(new URL("../app/sources/page.tsx", import.meta.url), "utf8");
+  const sync = await readFile(new URL("../app/sources/shopify-sync.tsx", import.meta.url), "utf8");
+  const billing = await readFile(new URL("../app/sources/shopify-billing.tsx", import.meta.url), "utf8");
+  const requiredKeys = ["sourcesIntro", "shopifyConnectIntro", "developerPreview", "shopifyOAuthDisabled", "connectedShopifyStores", "trackingTechNotice", "trackingPrerequisites"];
+  for (const key of requiredKeys) {
+    assert.equal((dictionary.match(new RegExp("\\b" + key + ':"', "g")) || []).length, 3, `Expected English, German and Chinese translation for ${key}`);
+    assert.ok(sources.includes(`translate(locale,"${key}")`), `Source screen does not use ${key}`);
+  }
+  for (const locale of ['en:', 'de:', 'zh:']) {
+    assert.ok(sync.includes(locale), `Missing Shopify sync locale ${locale}`);
+    assert.ok(billing.includes(locale), `Missing Shopify billing locale ${locale}`);
+  }
+  assert.match(sources, /<ShopifySync[^>]*locale=\{locale\}/);
+  assert.match(sources, /<ShopifyBillingActions[^>]*locale=\{locale\}/);
+});
