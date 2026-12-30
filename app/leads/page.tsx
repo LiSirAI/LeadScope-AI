@@ -4,6 +4,7 @@ import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
 import { addLeadNote, createLead, eraseLeadPersonalData, updateLeadStatus } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 type Tenant = { id: string; name: string };
 type Store = { id: string; tenant_id: string; name: string; domain: string | null };
@@ -18,6 +19,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const locale = await getLocale();
   const supabase = await createClient();
+  const adminServiceConfigured = Boolean(getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY"));
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
@@ -95,7 +97,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <article className="metric-card"><span>Lost</span><strong>{count("lost")}</strong></article>
       </div>
       <section className="setup-card"><h2>{translate(locale,"addCustomerManually")}</h2><p className="muted">Provide at least an email address or phone number. Website form submissions can also be sent to the public capture endpoint.</p>
-        <form action={createLead} className="form"><input type="hidden" name="tenant_id" value={tenantId}/><label>{translate(locale,"websiteSource")}<select name="store_id" required>{stores.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.domain ?? "No domain"}</option>)}</select></label><label>{translate(locale,"fullName")}<input name="full_name" maxLength={160} placeholder="Customer name"/></label><label>Email<input name="email" type="email" maxLength={254} placeholder="name@example.com"/></label><label>{translate(locale,"phone")}<input name="phone" maxLength={50} placeholder="+49 ..."/></label><label>{translate(locale,"enquiryNotes")}<textarea name="message" maxLength={3000} rows={3} placeholder="What is the customer interested in?"/></label><button className="primary" disabled={stores.length===0 || !process.env.SUPABASE_SERVICE_ROLE_KEY}>{translate(locale,"saveLead")}</button>{stores.length===0 && <p className="fineprint">Add a website source before creating a lead.</p>}</form>
+        <form action={createLead} className="form"><input type="hidden" name="tenant_id" value={tenantId}/><label>{translate(locale,"websiteSource")}<select name="store_id" required>{stores.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.domain ?? "No domain"}</option>)}</select></label><label>{translate(locale,"fullName")}<input name="full_name" maxLength={160} placeholder="Customer name"/></label><label>Email<input name="email" type="email" maxLength={254} placeholder="name@example.com"/></label><label>{translate(locale,"phone")}<input name="phone" maxLength={50} placeholder="+49 ..."/></label><label>{translate(locale,"enquiryNotes")}<textarea name="message" maxLength={3000} rows={3} placeholder="What is the customer interested in?"/></label><button className="primary" disabled={stores.length===0 || !adminServiceConfigured}>{translate(locale,"saveLead")}</button>{stores.length===0 && <p className="fineprint">Add a website source before creating a lead.</p>}</form>
       </section>
       <section className="source-section"><div className="section-heading"><h2>{translate(locale,"customerPipeline")}</h2><span className="count-pill">{leads.length} displayed · max 200</span></div>
         {leadError && <p className="notice error">Could not load leads: {leadError.message}</p>}
