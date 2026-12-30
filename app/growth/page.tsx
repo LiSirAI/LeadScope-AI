@@ -219,7 +219,8 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           copy: translate(locale, "contentCopy"),
           copied: translate(locale, "contentCopied"),
           placeholder: translate(locale, "contentPlaceholder"),
-          config: translate(locale, "contentConfig")
+          config: translate(locale, "contentConfig"),
+          platforms: locale === "zh" ? "选择发布平台" : locale === "de" ? "Plattformen auswählen" : "Choose platforms"
         }} />
         <p className="fineprint">{translate(locale, "growthDisclaimer")}</p>
       </section>

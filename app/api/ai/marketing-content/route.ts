@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
 
   let body: { workspaceId?: unknown; language?: unknown; type?: unknown; productName?: unknown; audience?: unknown; features?: unknown; offer?: unknown; tone?: unknown; platforms?: unknown };
   try {
-    body = JSON.parse(bodyRead.body) as { workspaceId?: unknown; language?: unknown; type?: unknown; productName?: unknown; audience?: unknown; features?: unknown; offer?: unknown; tone?: unknown };
+    body = JSON.parse(bodyRead.body) as { workspaceId?: unknown; language?: unknown; type?: unknown; productName?: unknown; audience?: unknown; features?: unknown; offer?: unknown; tone?: unknown; platforms?: unknown };
     if (!body || Array.isArray(body) || typeof body !== "object") throw new Error("Invalid body");
   } catch {
     return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
