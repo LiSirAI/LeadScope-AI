@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const timestamp = Number(params.get("timestamp") || 0);
   const secret = getRuntimeSecret("SHOPIFY_API_SECRET");
   const clientId = getRuntimeSecret("SHOPIFY_API_KEY");
-  const siteUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL");
+  const siteUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || request.nextUrl.origin).replace(/\/+$/, "");
   const jar = await cookies();
   const expectedState = jar.get("leadscope_shopify_state")?.value || "";
   const tenantId = jar.get("leadscope_shopify_tenant")?.value || "";
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     }
   };
 
-  if (!secret || !clientId || !siteUrl) return NextResponse.json({ error: "Shopify integration is not configured." }, { status: 503 });
+  if (!secret || !clientId) return NextResponse.json({ error: "Shopify integration is not configured." }, { status: 503 });
   const encryptionKey = getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY");
   if (!encryptionKey || Buffer.from(encryptionKey, "base64").length !== 32) {
     return NextResponse.json({
