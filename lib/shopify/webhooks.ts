@@ -45,7 +45,7 @@ export async function ensureShopifyWebhookSubscriptions(args: {
   apiVersion: string;
   appUrl: string;
 }): Promise<{ registered: number; alreadyPresent: number; topics: ShopifyWebhookTopic[] }> {
-  const endpoint = `${args.appUrl.replace(/\\/+$/, "")}/api/shopify/webhooks`;
+  const endpoint = `${args.appUrl.replace(/\/+$/, "")}/api/shopify/webhooks`;
   const apiUrl = `https://${args.shopDomain}/admin/api/${args.apiVersion}/graphql.json`;
   const headers = {
     "Content-Type": "application/json",

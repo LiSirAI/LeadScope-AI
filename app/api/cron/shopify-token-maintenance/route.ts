@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 function validBearer(request: NextRequest, secret: string) {
   const header = request.headers.get("authorization") || "";
-  const supplied = header.match(/^Bearer\\s+(.+)$/i)?.[1] || "";
+  const supplied = header.match(/^Bearer\s+(.+)$/i)?.[1] || "";
   const left = Buffer.from(supplied);
   const right = Buffer.from(secret);
   return left.length === right.length && left.length > 0 && timingSafeEqual(left, right);
