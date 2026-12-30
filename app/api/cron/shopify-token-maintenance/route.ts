@@ -25,6 +25,11 @@ export async function POST(request: NextRequest) {
   if (!secret || secret.length < 32 || !validBearer(request, secret)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
+  // Auth-only smoke test: proves the production Worker accepts the configured
+  // bearer secret without touching Shopify installations or Supabase.
+  if (new URL(request.url).searchParams.get("auth_check") === "1") {
+    return NextResponse.json({ authorized: true }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "Maintenance service is not configured." }, { status: 503 });
   }
