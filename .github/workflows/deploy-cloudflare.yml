@@ -54,8 +54,18 @@ jobs:
       - name: Bind Shopify OAuth client ID to production Worker
         shell: bash
         run: |
-          # Shopify Client IDs are public OAuth identifiers, not client secrets.
-          printf '%s' '9a5b92c766d9e592e6654389f3267c52' | npx wrangler secret put SHOPIFY_API_KEY --name leadscope-ai
+          # Preserve an existing Worker binding created in the Cloudflare dashboard.
+          # Secret values are never read or printed.
+          if ! npx wrangler secret list --name leadscope-ai --format json > /tmp/leadscope-existing-secrets.json; then
+            echo "::error::Could not inspect Worker secret names; refusing to overwrite an existing binding."
+            exit 1
+          fi
+          if node -e 'const fs=require("node:fs"); const a=JSON.parse(fs.readFileSync("/tmp/leadscope-existing-secrets.json","utf8")); process.exit(a.some(x=>x.name==="SHOPIFY_API_KEY")?0:1)'; then
+            echo "Worker binding SHOPIFY_API_KEY already exists; preserving the configured value."
+          else
+            # Shopify Client IDs are public OAuth identifiers, not client secrets.
+            printf '%s' '9a5b92c766d9e592e6654389f3267c52' | npx wrangler secret put SHOPIFY_API_KEY --name leadscope-ai
+          fi
 
       - name: Audit Worker secret names without exposing values
         shell: bash
