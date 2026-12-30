@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createWebsiteStore, setWebsiteTracking, signOut } from "@/app/actions";
+import { createWebsiteStore, setWebsiteTracking } from "@/app/actions";
 import SourceSetupTools from "@/app/sources/source-tools";
 import ShopifySync from "@/app/sources/shopify-sync";
 import ShopifyBillingActions from "@/app/sources/shopify-billing";
@@ -102,21 +103,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
   return (
     <main className="dashboard">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">⌘</span>
-          <strong>LeadScope <i>AI</i></strong>
-        </div>
-        <div className="user-area">
-          <Link href="/">{translate(locale,"dashboard")}</Link>
-          <Link href="/analytics">{translate(locale,"analytics")}</Link>
-          <Link href="/leads">{translate(locale,"leads")}</Link><Link href="/sources" aria-current="page">{translate(locale,"sources")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link>
-          <span>{user.email}</span>
-          <form action={signOut}>
-            <button className="ghost-button">{translate(locale,"signOut")}</button>
-          </form>
-        </div>
-      </header>
+      <AppNavigation email={user.email ?? ""} activePath="/sources" />
 
       <section className="content">
         <p className="eyebrow">PHASE 3 · DATA SOURCES</p>
