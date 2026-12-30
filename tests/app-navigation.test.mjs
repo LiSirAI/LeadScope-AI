@@ -25,3 +25,10 @@ test("campaign links preserve UTM source, medium, campaign and optional attribut
   }
   assert.match(source, /url\.protocol !== "https:" && url\.protocol !== "http:"/);
 });
+
+test("empty workspace pages keep the primary navigation available", async () => {
+  const leads = await readFile(new URL("../app/leads/page.tsx", import.meta.url), "utf8");
+  const team = await readFile(new URL("../app/team/page.tsx", import.meta.url), "utf8");
+  assert.match(leads, /if \(!tenantIds\.length\) return <main className="dashboard"><AppNavigation[^>]*activePath="\/leads"/);
+  assert.match(team, /if \(!tenantIds\.length\) return <main className="dashboard"><AppNavigation[^>]*activePath="\/team"/);
+});
