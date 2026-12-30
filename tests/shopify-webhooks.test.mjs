@@ -81,3 +81,11 @@ test("Stripe billing routes read secret bindings at request time", async () => {
   }
   assert.match(checkout, /getRuntimeSecret/);
 });
+
+test("Consent withdrawal reads the Supabase service key from Cloudflare runtime bindings", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/track/withdraw/route.ts", import.meta.url), "utf8");
+  assert.match(source, /import \{ getRuntimeSecret \} from "@\/lib\/cloudflare-env"/);
+  assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.doesNotMatch(source, /process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
+});
