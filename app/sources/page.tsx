@@ -4,7 +4,6 @@ import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createWebsiteStore, setWebsiteTracking } from "@/app/actions";
-import SourceSetupTools from "@/app/sources/source-tools";
 import ShopifySync from "@/app/sources/shopify-sync";
 import ShopifyBillingActions from "@/app/sources/shopify-billing";
 import { getLocale, translate } from "@/lib/i18n";
@@ -46,7 +45,6 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
     getRuntimeSecret("SHOPIFY_APP_GID") &&
     getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN")
   );
-  const trackerBaseUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || "https://leadscope-ai.136515088.workers.dev").replace(/\/+$/, "");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -122,16 +120,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
       <section className="content">
         <p className="eyebrow">PHASE 3 · DATA SOURCES</p>
         <h1>{translate(locale,"sourcesTitle")}</h1>
-        <p className="muted">
-          Register a website, then use its tracking code and tracking switch below. Adding a website does not start collection automatically.
-        </p>
-        <section className="setup-card tracking-overview">
-          <h2>{translate(locale,"trackingControls")}</h2>
-          <p className="muted">After a website is registered, its card below displays the installation snippet, consent requirements, current tracking status, and Enable/Disable control.</p>
-          {!serviceRoleConfigured || !rateLimitConfigured ? <p className="notice">Website event collection is fail-closed until SUPABASE_SERVICE_ROLE_KEY and LEADSCOPE_RATE_LIMIT_SECRET are configured on the server.</p> : null}
-          {!turnstileConfigured ? <p className="notice">Public lead capture remains disabled until both Cloudflare Turnstile keys are configured.</p> : null}
-          <nav className="tracking-overview-steps" aria-label="Website tracking setup steps"><Link className="tracking-step-link" href="#add-website">1. Add website <span>↓</span></Link><Link className="tracking-step-link" href="#install-code">2. Copy install code <span>↓</span></Link><Link className="tracking-step-link" href="#connect-consent">3. Connect consent <span>↓</span></Link><Link className="tracking-step-link" href="#tracking-control">4. Enable tracking <span>↓</span></Link></nav>
-        </section>
+        <p className="muted">Connect Shopify to sync store orders, or register a website as a data source. Website tracking setup is handled separately by your technical team; no installation code is shown in this dashboard.</p>
 
         {(membershipError || tenantError || storeError) && (
           <p className="notice error">Data loading error: {membershipError?.message ?? tenantError ?? storeError}</p>
@@ -206,23 +195,9 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
 
           {stores.length === 0 ? (
             <div className="source-step-stack">
-              <section className="setup-card source-step-placeholder" id="install-code">
-                <p className="eyebrow">STEP 2 · INSTALL TRACKING CODE</p>
-                <h3>Website installation</h3>
-                <p className="muted">This section will show the unique LeadScope tracking script and a Copy code button for each registered website.</p>
-                <p className="fineprint">Unavailable until you add and save a website in Step 1.</p>
-              </section>
-              <section className="setup-card source-step-placeholder" id="connect-consent">
-                <p className="eyebrow">STEP 3 · CONNECT VISITOR CONSENT</p>
-                <h3>Consent integration</h3>
-                <p className="muted">This section will provide separate Accept and Reject code snippets, with individual copy buttons, to connect to your website cookie banner.</p>
-                <p className="fineprint">Unavailable until you add and save a website in Step 1. Consent must never be assumed or enabled automatically.</p>
-              </section>
-              <section className="setup-card source-step-placeholder" id="tracking-control">
-                <p className="eyebrow">STEP 4 · TRACKING CONTROL</p>
-                <h3>Enable or disable tracking</h3>
-                <p className="muted">This section will show the tracking status and the Enable/Disable control for each registered website.</p>
-                <p className="fineprint">Unavailable until you add and save a website in Step 1. Tracking will remain OFF by default.</p>
+              <section className="setup-card source-step-placeholder">
+                <h3>No websites registered</h3>
+                <p className="muted">Add a website above to register it as a data source. Technical installation is not displayed in the merchant dashboard.</p>
               </section>
             </div>
           ) : (
@@ -243,18 +218,9 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     <span>Consent required</span>
                     <strong>{store.consent_required ? "Yes" : "No"}</strong>
                   </div>
-                  <div className="source-details">
-                    <span>Public source ID</span>
-                    <code>{store.public_key}</code>
-                  </div>
-                  <SourceSetupTools publicKey={store.public_key} trackerBaseUrl={trackerBaseUrl} />
-                  <div className="consent-setup">
-                    <h4>Customer enquiry form integration</h4>
-                    <p className="muted">Use this example with your own website form. It submits a lead after the visitor explicitly agrees to be contacted. Tracking consent is separate and optional; visitor IDs are attached only when tracking consent was granted. Replace the sample form fields and connect this handler to your actual form.</p>
-                    <details className="consent-code-details"><summary>Show customer enquiry form integration code</summary><pre className="consent-code-card">{"<!-- Submit only after the visitor explicitly agrees to be contacted. -->\n<form id=\"leadscope-lead-form\">\n  <input name=\"name\" placeholder=\"Name\">\n  <input name=\"email\" type=\"email\" required placeholder=\"Email\">\n  <input name=\"phone\" placeholder=\"Phone\">\n  <textarea name=\"message\" placeholder=\"How can we help?\"></textarea>\n  <label><input name=\"consent\" type=\"checkbox\" required> I agree that this business may contact me about this enquiry.</label>\n  <div class=\"cf-turnstile\" data-sitekey=\"TURNSTILE_SITE_KEY\"></div>\n  <button type=\"submit\">Send enquiry</button>\n</form>\n<script src=\"https://challenges.cloudflare.com/turnstile/v0/api.js\" async defer></script>\n<script>\ndocument.getElementById(\"leadscope-lead-form\").addEventListener(\"submit\", async (event) => {\n  event.preventDefault();\n  const form = event.currentTarget;\n  const fields = new FormData(form);\n  const captcha = fields.get(\"cf-turnstile-response\");\n  const context = window.LeadScopeAI?.getContext?.();\n  const response = await fetch(\"LEADSCOPE_API_ENDPOINT\", {\n    method: \"POST\",\n    headers: { \"Content-Type\": \"application/json\" },\n    body: JSON.stringify({\n      publicKey: \"PLACEHOLDER\",\n      turnstileToken: captcha,\n      name: fields.get(\"name\"), email: fields.get(\"email\"),\n      phone: fields.get(\"phone\"), message: fields.get(\"message\"),\n      visitorId: context?.visitorId, sessionId: context?.sessionId, consent: fields.get(\"consent\") === \"on\"\n    })\n  });\n  if (!response.ok) { alert(\"Your enquiry could not be sent. Please try again.\"); return; }\n  form.reset(); alert(\"Thank you. Your enquiry has been received.\");\n});\n</script>".replace("PLACEHOLDER", store.public_key).replace("TURNSTILE_SITE_KEY", getRuntimeSecret("NEXT_PUBLIC_TURNSTILE_SITE_KEY") ?? "YOUR_TURNSTILE_SITE_KEY").replace("LEADSCOPE_API_ENDPOINT", trackerBaseUrl + "/api/leads")}</pre></details>
-                    <p className="fineprint">The form must be submitted only after valid consent where required by your local law. Never collect health records, insurance application details, payment card data or other sensitive information through this endpoint.</p>
-                  </div>
-                  <div className="tracking-control-panel" id={index === 0 ? "tracking-control" : undefined}><strong>4 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: YES</p>
+
+                  <p className="fineprint">Custom website tracking and enquiry-form integration require technical installation. This dashboard does not expose implementation snippets. Tracking remains OFF until installation and consent handling have been completed.</p>
+                  <div className="tracking-control-panel"><strong>4 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: YES</p>
                   <form action={setWebsiteTracking} className="tracking-toggle">
                     <input type="hidden" name="store_id" value={store.id} />
                     <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
@@ -263,7 +229,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                     </button>
                   </form></div>
                   <p className="fineprint">
-                    Enable tracking only after installing the script and connecting both consent actions on your website.
+                    Enable tracking only after your technical team confirms installation and visitor-consent handling on your website.
                     Do not collect insurance application details, health information, payment data, or other sensitive personal data.
                   </p>
                 </article>
