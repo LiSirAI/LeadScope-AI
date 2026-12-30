@@ -3,7 +3,7 @@
   "name": "leadscope-ai",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-29",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
   "workers_dev": true,
   "vars": {
     "SHOPIFY_API_KEY": "9a5b92c766d9e592e6654389f3267c52",
