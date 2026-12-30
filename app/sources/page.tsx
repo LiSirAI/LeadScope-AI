@@ -46,7 +46,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
     getRuntimeSecret("SHOPIFY_APP_GID") &&
     getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN")
   );
-  const trackerBaseUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || "https://leadscope-ai.136515088.workers.dev").replace(/\\/+$/, "");
+  const trackerBaseUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || "https://leadscope-ai.136515088.workers.dev").replace(/\/+$/, "");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
