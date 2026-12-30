@@ -14,12 +14,17 @@ export async function GET() {
       (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   );
+  // Expose only a boolean readiness signal, never the secret or its value.
+  const maintenanceSecretConfigured = Boolean(
+    process.env.LEADSCOPE_CRON_SECRET && process.env.LEADSCOPE_CRON_SECRET.length >= 32
+  );
 
   return NextResponse.json(
     {
       status: supabaseConfigured ? "ok" : "degraded",
       checks: {
         supabasePublicConfig: supabaseConfigured,
+        maintenanceSecretConfigured,
       },
       timestamp: new Date().toISOString(),
     },
