@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "@/app/actions";
 import AiInsights from "./ai-insights";
 import { getLocale, translate } from "@/lib/i18n";
 
@@ -78,7 +78,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   }
 
   if (!tenants.length) {
-    return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header><section className="content"><p className="eyebrow">PHASE 4 · ANALYTICS</p><h1>{translate(locale,"analyticsTitle")}</h1><p className="notice error">{membershipError?.message ?? "No workspace is connected to this account yet."}</p><Link className="action-link" href="/">Return to dashboard ↗</Link></section></main>;
+    return <main className="dashboard"><AppNavigation email={user.email ?? ""} activePath="/analytics" /><section className="content"><p className="eyebrow">PHASE 4 · ANALYTICS</p><h1>{translate(locale,"analyticsTitle")}</h1><p className="notice error">{membershipError?.message ?? "No workspace is connected to this account yet."}</p><Link className="action-link" href="/">Return to dashboard ↗</Link></section></main>;
   }
 
   const selectedTenant = tenants.find((tenant) => tenant.id === params.workspace) ?? tenants[0];
@@ -260,7 +260,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
 
   return (
     <main className="dashboard">
-      <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
+      <AppNavigation email={user.email ?? ""} activePath="/analytics" />
       <section className="content">
         <p className="eyebrow">PHASE 4 · ANALYTICS</p>
         <h1>{translate(locale,"analyticsTitle")}</h1>
