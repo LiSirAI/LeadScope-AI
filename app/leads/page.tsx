@@ -25,7 +25,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
 
   const { data: memberships } = await supabase.from("tenant_members").select("tenant_id").eq("user_id", user.id);
   const tenantIds = [...new Set((memberships ?? []).map((m) => m.tenant_id))];
-  if (!tenantIds.length) return <main className="dashboard"><section className="content"><h1>Leads</h1><p className="muted">Create a workspace before managing leads.</p><Link href="/">Return to dashboard</Link></section></main>;
+  if (!tenantIds.length) return <main className="dashboard"><AppNavigation email={user.email ?? ""} activePath="/leads" /><section className="content"><h1>Leads</h1><p className="muted">Create a workspace before managing leads.</p><Link href="/">Return to dashboard</Link></section></main>;
 
   const { data: tenantRows } = await supabase.from("tenants").select("id,name").in("id", tenantIds).order("created_at");
   const tenants = (tenantRows ?? []) as Tenant[];
