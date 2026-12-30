@@ -95,7 +95,7 @@ jobs:
             echo "::error::LEADSCOPE_CRON_SECRET must be at least 32 characters."
             exit 1
           fi
-          printf '%s' "$LEADSCOPE_CRON_SECRET" | npx wrangler secret put LEADSCOPE_CRON_SECRET --name leadscope-ai
+          printf '%s' "$LEADSCOPE_CRON_SECRET" | npx wrangler versions secret put LEADSCOPE_CRON_SECRET --name leadscope-ai
 
       - name: Bind Supabase service role key to production Worker
         shell: bash
@@ -104,7 +104,7 @@ jobs:
             echo "::warning::GitHub Actions secret SUPABASE_SERVICE_ROLE_KEY is not configured. Supabase admin features will remain unavailable until it is added."
             exit 0
           fi
-          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name leadscope-ai
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler versions secret put SUPABASE_SERVICE_ROLE_KEY --name leadscope-ai
       - name: Bind optional application secrets to production Worker
         shell: bash
         run: |
@@ -124,7 +124,7 @@ jobs:
             name="$1"
             value="$2"
             if [ -n "$value" ]; then
-              printf '%s' "$value" | npx wrangler secret put "$name" --name leadscope-ai
+              printf '%s' "$value" | npx wrangler versions secret put "$name" --name leadscope-ai
             elif worker_has_secret "$name"; then
               echo "Worker secret $name already exists; preserving it."
             else
@@ -137,7 +137,7 @@ jobs:
               echo "Persistent Worker secret $name already exists; preserving it."
             else
               echo "Generating a new persistent Worker secret: $name (value will not be logged)."
-              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))' | npx wrangler secret put "$name" --name leadscope-ai
+              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))' | npx wrangler versions secret put "$name" --name leadscope-ai
             fi
           }
           ensure_generated_secret LEADSCOPE_RATE_LIMIT_SECRET
