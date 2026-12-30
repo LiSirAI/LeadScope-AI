@@ -34,6 +34,14 @@ test("Protected-data webhook gaps are reported as partial maintenance, not a tok
 });
 
 
+test("Shopify order sync reads the Supabase service key from Cloudflare runtime bindings", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
+  assert.match(source, /import \{ getRuntimeSecret \} from "@\/lib\/cloudflare-env"/);
+  assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.doesNotMatch(source, /process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
+});
+
 test("Sources page reads server secrets from Cloudflare runtime bindings", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../app/sources/page.tsx", import.meta.url), "utf8");
