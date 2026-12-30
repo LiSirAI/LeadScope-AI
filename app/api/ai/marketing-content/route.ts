@@ -48,6 +48,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Check the workspace, content type and input lengths." }, { status: 400 });
   }
 
+  if ((type === "social" || type === "traffic") && platforms.length === 0) {
+    return NextResponse.json({ error: "Select at least one platform for this plan." }, { status: 400 });
+  }
+
   const { data: membership, error: membershipError } = await supabase.from("tenant_members")
     .select("role").eq("tenant_id", workspaceId).eq("user_id", user.id).maybeSingle();
   if (membershipError || !membership) return NextResponse.json({ error: "Workspace access denied." }, { status: 403 });
