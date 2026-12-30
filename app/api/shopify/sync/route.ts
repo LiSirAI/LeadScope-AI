@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.json({ error: "Shopify server integration is not configured." }, { status: 503 });
   const admin = createAdminClient();
   const { data: installation } = await admin.from("shopify_installations")
-    .select("id,tenant_id,shop_domain,api_version,status")
+    .select("id,tenant_id,shop_domain,api_version,status,order_sync_cursor")
     .eq("tenant_id", tenantId).eq("shop_domain", shop).eq("status", "active").maybeSingle();
   if (!installation) return NextResponse.json({ error: "No active Shopify connection found." }, { status: 404 });
 
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  let after: string | null = null;
+  let after: string | null = installation.order_sync_cursor ?? null;
   let synced = 0;
   let quotaReached = false;
   for (let page = 0; page < 5; page++) {
@@ -90,8 +90,21 @@ export async function POST(request: NextRequest) {
       if (error) return NextResponse.json({ error: "A Shopify order could not be saved safely." }, { status: 500 });
       synced++;
     }
-    if (quotaReached || !result.data.orders.pageInfo.hasNextPage || !result.data.orders.pageInfo.endCursor) break;
-    after = result.data.orders.pageInfo.endCursor;
+    // Persist the cursor only after every order in this page was saved. If a
+    // quota or database error interrupts a page, the next run safely replays it;
+    // the order upsert is idempotent and avoids skipping partially saved orders.
+    if (quotaReached) break;
+    const nextCursor = result.data.orders.pageInfo.hasNextPage
+      ? result.data.orders.pageInfo.endCursor
+      : null;
+    const { error: cursorError } = await admin.from("shopify_installations")
+      .update({ order_sync_cursor: nextCursor })
+      .eq("id", installation.id);
+    if (cursorError) {
+      return NextResponse.json({ error: "Orders were saved, but the sync cursor could not be checkpointed. Retry the sync safely." }, { status: 500 });
+    }
+    if (!nextCursor) break;
+    after = nextCursor;
   }
 
   const { error: syncError } = await admin.from("shopify_installations")
