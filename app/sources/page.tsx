@@ -209,7 +209,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                       <p className="muted">{store.domain ?? "No domain"}</p>
                     </div>
                     <span className={store.tracking_enabled ? "status-pill active" : "status-pill"}>
-                      {store.tracking_enabled ? "{translate(locale,"trackingActive")}" : "{translate(locale,"trackingOff")}"}
+                      {store.tracking_enabled ? translate(locale,"trackingActive") : translate(locale,"trackingOff")}
                     </span>
                   </div>
                   <div className="source-details">
