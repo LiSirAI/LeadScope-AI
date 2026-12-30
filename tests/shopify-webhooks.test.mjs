@@ -40,5 +40,6 @@ test("Sources page reads server secrets from Cloudflare runtime bindings", async
   assert.match(source, /import \{ getRuntimeSecret \} from "@\/lib\/cloudflare-env"/);
   assert.match(source, /getRuntimeSecret\("SHOPIFY_API_KEY"\)/);
   assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.match(source, /replace\("TURNSTILE_SITE_KEY", getRuntimeSecret\("NEXT_PUBLIC_TURNSTILE_SITE_KEY"\)/);
   assert.doesNotMatch(source, /process\.env\.(?:SHOPIFY_API_KEY|SHOPIFY_API_SECRET|SHOPIFY_TOKEN_ENCRYPTION_KEY|SUPABASE_SERVICE_ROLE_KEY|LEADSCOPE_RATE_LIMIT_SECRET)/);
 });
