@@ -176,13 +176,13 @@ export async function GET(request: NextRequest) {
   // configured in shopify.app.toml.
   let webhookStatus: "registered" | "pending" = "pending";
   try {
-    await ensureShopifyWebhookSubscriptions({
+    const webhookResult = await ensureShopifyWebhookSubscriptions({
       shopDomain: shop,
       accessToken: tokenData.access_token,
       apiVersion: getRuntimeSecret("SHOPIFY_API_VERSION") || "2026-10",
       appUrl: siteUrl
     });
-    webhookStatus = "registered";
+    webhookStatus = webhookResult.failedTopics.length === 0 ? "registered" : "pending";
   } catch {
     // The installation remains usable; scheduled maintenance retries webhook
     // registration and the UI clearly reports the pending state.

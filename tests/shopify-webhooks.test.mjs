@@ -11,6 +11,13 @@ test("LeadScope registers all required shop-specific Shopify lifecycle and order
   ]);
 });
 
+test("Webhook registration reports per-topic failures without blocking unrelated topics", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../lib/shopify/webhooks.ts", import.meta.url), "utf8");
+  assert.match(source, /failedTopics\.push\(/);
+  assert.match(source, /for \(const topic of SHOPIFY_REQUIRED_WEBHOOK_TOPICS\)/);
+});
+
 test("Webhook order payload allowlist excludes customer personal data", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../lib/shopify/webhooks.ts", import.meta.url), "utf8");

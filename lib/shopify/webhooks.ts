@@ -47,7 +47,7 @@ export async function ensureShopifyWebhookSubscriptions(args: {
   accessToken: string;
   apiVersion: string;
   appUrl: string;
-}): Promise<{ registered: number; alreadyPresent: number; topics: ShopifyWebhookTopic[] }> {
+}): Promise<{ registered: number; alreadyPresent: number; topics: ShopifyWebhookTopic[]; failedTopics: Array<{ topic: ShopifyWebhookTopic; error: string }> }> {
   const endpoint = `${args.appUrl.replace(/\/+$/, "")}/api/shopify/webhooks`;
   const apiUrl = `https://${args.shopDomain}/admin/api/${args.apiVersion}/graphql.json`;
   const headers = {
@@ -73,43 +73,51 @@ export async function ensureShopifyWebhookSubscriptions(args: {
 
   let registered = 0;
   let alreadyPresent = 0;
+  const failedTopics: Array<{ topic: ShopifyWebhookTopic; error: string }> = [];
   for (const topic of SHOPIFY_REQUIRED_WEBHOOK_TOPICS) {
     if (existing.some((item) => item.topic === topic && item.uri === endpoint)) {
       alreadyPresent++;
       continue;
     }
 
-    const createResponse = await fetch(apiUrl, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        query: CREATE_SUBSCRIPTION_MUTATION,
-        variables: {
-          topic,
-          webhookSubscription: {
-            uri: endpoint,
-            includeFields: ["id", "name", "created_at", "updated_at", "financial_status", "total_price", "currency"]
+    try {
+      const createResponse = await fetch(apiUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          query: CREATE_SUBSCRIPTION_MUTATION,
+          variables: {
+            topic,
+            webhookSubscription: {
+              uri: endpoint,
+              includeFields: ["id", "name", "created_at", "updated_at", "financial_status", "total_price", "currency"]
+            }
           }
-        }
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(12000)
-    });
-    const createPayload = await createResponse.json().catch(() => null) as ShopifyGraphqlResponse<{
-      webhookSubscriptionCreate?: {
-        webhookSubscription?: ShopifyWebhookSubscription | null;
-        userErrors?: Array<{ field?: string[]; message?: string }>;
-      };
-    }> | null;
-    if (!createResponse.ok || !createPayload) throw new Error(`Shopify webhook ${topic} could not be created.`);
-    assertGraphqlSuccess(createPayload);
-    const result = createPayload.data?.webhookSubscriptionCreate;
-    if (result?.userErrors?.length || !result?.webhookSubscription?.id) {
-      const messages = result?.userErrors?.map((item) => item.message).filter((message): message is string => Boolean(message)).join("; ");
-      throw new Error(`Shopify rejected ${topic}: ${(messages || "webhook subscription was not created").slice(0, 400)}`);
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(12000)
+      });
+      const createPayload = await createResponse.json().catch(() => null) as ShopifyGraphqlResponse<{
+        webhookSubscriptionCreate?: {
+          webhookSubscription?: ShopifyWebhookSubscription | null;
+          userErrors?: Array<{ field?: string[]; message?: string }>;
+        };
+      }> | null;
+      if (!createResponse.ok || !createPayload) throw new Error(`Shopify webhook ${topic} could not be created.`);
+      assertGraphqlSuccess(createPayload);
+      const result = createPayload.data?.webhookSubscriptionCreate;
+      if (result?.userErrors?.length || !result?.webhookSubscription?.id) {
+        const messages = result?.userErrors?.map((item) => item.message).filter((message): message is string => Boolean(message)).join("; ");
+        throw new Error(`Shopify rejected ${topic}: ${(messages || "webhook subscription was not created").slice(0, 400)}`);
+      }
+      registered++;
+    } catch (error) {
+      failedTopics.push({
+        topic,
+        error: (error instanceof Error ? error.message : "Unknown Shopify webhook error.").slice(0, 400)
+      });
     }
-    registered++;
   }
 
-  return { registered, alreadyPresent, topics: [...SHOPIFY_REQUIRED_WEBHOOK_TOPICS] };
+  return { registered, alreadyPresent, topics: [...SHOPIFY_REQUIRED_WEBHOOK_TOPICS], failedTopics };
 }

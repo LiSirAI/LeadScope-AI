@@ -77,9 +77,14 @@ export async function POST(request: NextRequest) {
         apiVersion: store.api_version || getRuntimeSecret("SHOPIFY_API_VERSION") || "2026-10",
         appUrl
       });
-      return { ok: true, registered: result.registered, alreadyPresent: result.alreadyPresent };
+      return {
+        ok: result.failedTopics.length === 0,
+        registered: result.registered,
+        alreadyPresent: result.alreadyPresent,
+        errors: result.failedTopics.map((item) => ({ topic: item.topic, error: item.error }))
+      };
     } catch (error) {
-      return { ok: false, registered: 0, alreadyPresent: 0, error: error instanceof Error ? error.message.slice(0, 400) : "Unknown Shopify webhook registration error." };
+      return { ok: false, registered: 0, alreadyPresent: 0, errors: [{ topic: "ALL", error: error instanceof Error ? error.message.slice(0, 400) : "Unknown Shopify webhook registration error." }] };
     }
   }));
 
@@ -97,7 +102,7 @@ export async function POST(request: NextRequest) {
       webhooksRegistered,
       webhooksAlreadyPresent: webhookResults.reduce((sum, item) => sum + item.alreadyPresent, 0),
       webhookFailed,
-      webhookErrors: webhookResults.flatMap((item, index) => item.ok ? [] : [{ shopDomain: activeStores?.[index]?.shop_domain, error: item.error || "Webhook registration failed." }])
+      webhookErrors: webhookResults.flatMap((item, index) => item.ok ? [] : item.errors.map((failure) => ({ shopDomain: activeStores?.[index]?.shop_domain, ...failure })))
     },
     { status: refreshFailed || webhookFailed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
   );
