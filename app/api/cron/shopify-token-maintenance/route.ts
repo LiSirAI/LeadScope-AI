@@ -64,8 +64,9 @@ export async function POST(request: NextRequest) {
     .limit(25);
   if (storeQueryError) return NextResponse.json({ error: "Shopify webhook maintenance could not load active stores." }, { status: 500 });
 
-  const appUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL");
-  if (!appUrl) return NextResponse.json({ error: "Shopify webhook endpoint URL is not configured." }, { status: 503 });
+  // NEXT_PUBLIC_SITE_URL can be build-time-only in Workers. Derive the canonical
+  // public origin from this authenticated request when no runtime binding exists.
+  const appUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || new URL(request.url).origin;
 
   const webhookResults = await Promise.all((activeStores ?? []).map(async (store) => {
     try {
