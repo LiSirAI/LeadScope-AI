@@ -9,3 +9,19 @@ test("primary navigation exposes all core product areas including data sources",
   }
   assert.match(source, /href: "\/sources", key: "sources"/);
 });
+
+test("campaign link copy has a mobile-browser fallback", async () => {
+  const source = await readFile(new URL("../app/growth/campaign-builder.tsx", import.meta.url), "utf8");
+  assert.match(source, /navigator\.clipboard\.writeText\(generatedUrl\)/);
+  assert.match(source, /document\.execCommand\("copy"\)/);
+  assert.match(source, /window\.prompt\("Copy campaign URL:", generatedUrl\)/);
+  assert.match(source, /area\.style\.position = "fixed"/);
+});
+
+test("campaign links preserve UTM source, medium, campaign and optional attribution fields", async () => {
+  const source = await readFile(new URL("../app/growth/campaign-builder.tsx", import.meta.url), "utf8");
+  for (const parameter of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
+    assert.ok(source.includes(parameter), `Missing campaign attribution parameter: ${parameter}`);
+  }
+  assert.match(source, /url\.protocol !== "https:" && url\.protocol !== "http:"/);
+});
