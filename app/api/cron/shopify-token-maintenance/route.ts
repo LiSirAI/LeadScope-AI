@@ -48,8 +48,8 @@ export async function POST(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: "Shopify token maintenance could not load installations." }, { status: 500 });
 
-  // Refresh a bounded batch concurrently. The scheduled workflow runs
-  // hourly, so a large merchant base is drained steadily without a long request.
+  // Refresh a bounded batch concurrently. The workflow runs every 15 minutes,
+  // draining larger merchant sets steadily without a long request.
   const results = await Promise.all((installations ?? []).map(async (installation) => {
     try {
       await getShopifyAccessToken(installation.id, { forceRefresh: true });

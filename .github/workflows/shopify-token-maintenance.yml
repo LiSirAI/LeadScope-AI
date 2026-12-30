@@ -1,6 +1,11 @@
 name: Shopify token maintenance
 
 on:
+  # Execute immediately when this workflow configuration changes.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/shopify-token-maintenance.yml"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
