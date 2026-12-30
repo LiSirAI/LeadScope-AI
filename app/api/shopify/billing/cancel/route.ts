@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
@@ -30,12 +31,12 @@ export async function POST(request: NextRequest) {
   }
   const { data: member } = await supabase.from("tenant_members").select("role").eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
   if (!member || !["owner","admin"].includes(member.role)) return NextResponse.json({ error: "Shopify billing permission denied." }, { status: 403 });
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Shopify billing storage is not configured." }, { status: 503 });
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.json({ error: "Shopify billing storage is not configured." }, { status: 503 });
 
-  const partnerId = process.env.SHOPIFY_PARTNER_ID || "";
-  const partnerToken = process.env.SHOPIFY_PARTNER_API_TOKEN || "";
-  const appId = process.env.SHOPIFY_APP_GID || "";
-  const version = process.env.SHOPIFY_PARTNER_API_VERSION || "2026-10";
+  const partnerId = getRuntimeSecret("SHOPIFY_PARTNER_ID") || "";
+  const partnerToken = getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN") || "";
+  const appId = getRuntimeSecret("SHOPIFY_APP_GID") || "";
+  const version = getRuntimeSecret("SHOPIFY_PARTNER_API_VERSION") || "2026-10";
   if (!/^\d+$/.test(partnerId) || !partnerToken || !/^gid:\/\/shopify\/App\//.test(appId)) {
     return NextResponse.json({ error: "Shopify Partner API cancellation credentials are not configured." }, { status: 503 });
   }
