@@ -19,12 +19,14 @@ export async function GET() {
   // Expose only a boolean readiness signal, never the secret or its value.
   const maintenanceSecret = getRuntimeSecret("LEADSCOPE_CRON_SECRET");
   const maintenanceSecretConfigured = Boolean(maintenanceSecret && maintenanceSecret.length >= 32);
+  const supabaseAdminServiceRoleConfigured = Boolean(getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY"));
   let cloudflareContextAvailable = false;
   let workerSecretBindingPresent = false;
   try {
     const context = getCloudflareContext();
     cloudflareContextAvailable = true;
-    const binding = (context.env as Record<string, unknown>).LEADSCOPE_CRON_SECRET;
+    const bindings = context.env as Record<string, unknown>;
+    const binding = bindings.LEADSCOPE_CRON_SECRET;
     workerSecretBindingPresent = typeof binding === "string" && binding.length >= 32;
   } catch {
     // Keep diagnostics safe when no Cloudflare request context is available.
@@ -40,6 +42,7 @@ export async function GET() {
       checks: {
         supabasePublicConfig: supabaseConfigured,
         maintenanceSecretConfigured,
+        supabaseAdminServiceRoleConfigured,
         cloudflareContextAvailable,
         workerSecretBindingPresent,
         processEnvSecretPresent,
