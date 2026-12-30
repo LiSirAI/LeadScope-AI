@@ -51,7 +51,7 @@ export default function SourceSetupTools({ publicKey, trackerBaseUrl }: Props) {
           <div><strong>2 · INSTALL TRACKING CODE</strong><p className="fineprint">Add this script before the closing &lt;/body&gt; tag on the website you own.</p></div>
           <button type="button" className="copy-button" onClick={() => copy(trackerCode, "tracker")}>{copied === "tracker" ? "Copied ✓" : "Copy code"}</button>
         </div>
-        <pre>{trackerCode}</pre>
+        <details className="source-code-details"><summary>Show tracking script</summary><pre>{trackerCode}</pre></details>
       </section>
 
       <section className="consent-setup" id="connect-consent">
@@ -59,11 +59,11 @@ export default function SourceSetupTools({ publicKey, trackerBaseUrl }: Props) {
         <p className="fineprint">Connect these calls to the real Accept and Reject buttons in your website&#39;s cookie/consent banner. Do not trigger acceptance automatically. Tracking remains inactive until the visitor accepts.</p>
         <div className="consent-code-card">
           <div className="source-tool-heading"><strong>When visitor clicks ACCEPT</strong><button type="button" className="copy-button" onClick={() => copy(consentCode(true), "accept")}>{copied === "accept" ? "Copied ✓" : "Copy accept code"}</button></div>
-          <pre>{consentCode(true)}</pre>
+          <details className="source-code-details"><summary>Show accept code</summary><pre>{consentCode(true)}</pre></details>
         </div>
         <div className="consent-code-card">
           <div className="source-tool-heading"><strong>When visitor clicks REJECT</strong><button type="button" className="copy-button" onClick={() => copy(consentCode(false), "reject")}>{copied === "reject" ? "Copied ✓" : "Copy reject code"}</button></div>
-          <pre>{consentCode(false)}</pre>
+          <details className="source-code-details"><summary>Show reject code</summary><pre>{consentCode(false)}</pre></details>
         </div>
         <p className="fineprint">If a visitor later withdraws consent, call the reject code again. Your website developer or consent-platform settings must connect these actions; copying the code alone does not install it.</p>
       </section>
