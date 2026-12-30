@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+type SavedDraft = { id: string; type: "product" | "seo" | "social" | "email" | "ads"; productName: string; content: string; createdAt: string };
 
 type Labels = {
   title: string; intro: string; product: string; seo: string; social: string; email: string; ads: string;
@@ -25,6 +27,48 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savedDrafts, setSavedDrafts] = useState<SavedDraft[]>([]);
+  const [draftMessage, setDraftMessage] = useState("");
+
+  const draftsKey = `leadscope:marketing-drafts:${workspaceId}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftsKey);
+      const parsed = raw ? JSON.parse(raw) as unknown : [];
+      if (Array.isArray(parsed)) setSavedDrafts(parsed.filter((item): item is SavedDraft =>
+        item && typeof item.id === "string" && typeof item.content === "string" &&
+        typeof item.productName === "string" && typeof item.createdAt === "string" &&
+        ["product", "seo", "social", "email", "ads"].includes(item.type)
+      ).slice(0, 10));
+    } catch {
+      setDraftMessage(language === "zh" ? "无法读取本机保存的草稿。" : language === "de" ? "Gespeicherte lokale Entwürfe konnten nicht gelesen werden." : "Saved local drafts could not be loaded.");
+    }
+  }, [draftsKey, language]);
+
+  function persistDrafts(next: SavedDraft[]) {
+    setSavedDrafts(next);
+    try {
+      window.localStorage.setItem(draftsKey, JSON.stringify(next));
+      setDraftMessage(language === "zh" ? "草稿已保存在当前设备。" : language === "de" ? "Entwurf auf diesem Gerät gespeichert." : "Draft saved on this device.");
+    } catch {
+      setDraftMessage(language === "zh" ? "保存失败：请检查浏览器存储空间或隐私设置。" : language === "de" ? "Speichern fehlgeschlagen: Browser-Speicher oder Datenschutzeinstellungen prüfen." : "Save failed. Check browser storage or privacy settings.");
+    }
+  }
+
+  function saveDraft() {
+    if (!result.trim()) return;
+    const draft: SavedDraft = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, productName: productName.trim() || "Untitled", content: result, createdAt: generatedAt || new Date().toISOString() };
+    persistDrafts([draft, ...savedDrafts].slice(0, 10));
+  }
+
+  function openDraft(draft: SavedDraft) {
+    setType(draft.type); setProductName(draft.productName); setResult(draft.content); setGeneratedAt(draft.createdAt); setError("");
+    setDraftMessage(language === "zh" ? "已载入草稿。" : language === "de" ? "Entwurf geladen." : "Draft loaded.");
+  }
+
+  function removeDraft(id: string) {
+    persistDrafts(savedDrafts.filter((draft) => draft.id !== id));
+  }
 
   async function generate() {
     setLoading(true); setError(""); setResult("");
@@ -88,7 +132,12 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
         {loading ? labels.generating : labels.generate}
       </button>
       {error && <p className="notice error" role="alert">{error}</p>}
-      {result ? <div className="growth-generated-output"><div className="section-heading"><div><strong>AI draft · Review before publishing</strong>{generatedAt && <p className="fineprint">Generated {new Date(generatedAt).toLocaleString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</p>}</div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><pre>{result}</pre></div> : null}
+      {result ? <div className="growth-generated-output"><div className="section-heading"><div><strong>AI draft · Review before publishing</strong>{generatedAt && <p className="fineprint">Generated {new Date(generatedAt).toLocaleString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</p>}</div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" onClick={saveDraft}>{language === "zh" ? "保存草稿" : language === "de" ? "Entwurf speichern" : "Save draft"}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><pre>{result}</pre></div> : null}
+      {draftMessage && <p className="fineprint" role="status">{draftMessage}</p>}
+      <section className="growth-saved-drafts" aria-label={language === "zh" ? "已保存草稿" : language === "de" ? "Gespeicherte Entwürfe" : "Saved drafts"}>
+        <div className="section-heading"><strong>{language === "zh" ? "已保存草稿" : language === "de" ? "Gespeicherte Entwürfe" : "Saved drafts"}</strong><span className="fineprint">{savedDrafts.length}/10 · {language === "zh" ? "仅保存在当前浏览器" : language === "de" ? "Nur in diesem Browser gespeichert" : "Stored in this browser only"}</span></div>
+        {savedDrafts.length === 0 ? <p className="fineprint">{language === "zh" ? "生成内容后点击“保存草稿”，下次可继续编辑或下载。" : language === "de" ? "Nach der Erstellung auf „Entwurf speichern“ klicken, um später fortzufahren oder herunterzuladen." : "Select Save draft after generating content to continue or download it later."}</p> : <div className="growth-saved-draft-list">{savedDrafts.map((draft) => <div className="growth-saved-draft" key={draft.id}><div><strong>{draft.productName}</strong><span className="fineprint">{draft.type.toUpperCase()} · {new Date(draft.createdAt).toLocaleDateString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</span></div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={() => openDraft(draft)}>{language === "zh" ? "载入" : language === "de" ? "Laden" : "Load"}</button><button type="button" className="ghost-button" onClick={() => removeDraft(draft.id)}>{language === "zh" ? "删除" : language === "de" ? "Löschen" : "Delete"}</button></div></div>)}</div>}
+      </section>
       <p className="fineprint">{labels.config}</p>
     </section>
   );
