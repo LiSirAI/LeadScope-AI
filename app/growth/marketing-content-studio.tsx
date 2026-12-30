@@ -83,7 +83,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   async function generate() {
     setLoading(true); setError(""); setResult(""); setActiveDraftId(null);
     try {
-      if (type === "social" && platforms.length === 0) throw new Error("Select at least one social platform.");
+      if ((type === "social" || type === "traffic") && platforms.length === 0) throw new Error("Select at least one platform.");
       const response = await fetch("/api/ai/marketing-content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
