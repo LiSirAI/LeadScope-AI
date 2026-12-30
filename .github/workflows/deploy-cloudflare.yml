@@ -20,10 +20,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       LEADSCOPE_CRON_SECRET: ${{ secrets.LEADSCOPE_CRON_SECRET }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      LEADSCOPE_RATE_LIMIT_SECRET: ${{ secrets.LEADSCOPE_RATE_LIMIT_SECRET }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SHOPIFY_API_SECRET: ${{ secrets.SHOPIFY_API_SECRET }}
-      SHOPIFY_TOKEN_ENCRYPTION_KEY: ${{ secrets.SHOPIFY_TOKEN_ENCRYPTION_KEY }}
       CLOUDFLARE_ACCOUNT_ID: 625baf572110bc3af82090164cb4bc1d
       NEXT_PUBLIC_SUPABASE_URL: https://iiqoiyoyzociltokosdw.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0oOKRRZ4zHZntHFSOwAmyg_Hdt88BIk
@@ -103,26 +101,42 @@ jobs:
       - name: Bind optional application secrets to production Worker
         shell: bash
         run: |
+          if [ ! -s /tmp/leadscope-worker-secrets.json ]; then
+            echo "::error::Cannot safely inspect existing Worker secrets; refusing to generate or replace persistent encryption keys."
+            exit 1
+          fi
+          worker_has_secret() {
+            node - "$1" <<'NODE'
+          const fs = require("node:fs");
+          const name = process.argv[2];
+          const entries = JSON.parse(fs.readFileSync("/tmp/leadscope-worker-secrets.json", "utf8"));
+          process.exit(entries.some((entry) => entry.name === name) ? 0 : 1);
+          NODE
+          }
           bind_optional_secret() {
             name="$1"
             value="$2"
-            if [ -z "$value" ]; then
+            if [ -n "$value" ]; then
+              printf '%s' "$value" | npx wrangler secret put "$name" --name leadscope-ai
+            elif worker_has_secret "$name"; then
+              echo "Worker secret $name already exists; preserving it."
+            else
               echo "::warning::GitHub Actions secret $name is not configured; its production feature remains unavailable."
-              return 0
             fi
-            printf '%s' "$value" | npx wrangler secret put "$name" --name leadscope-ai
           }
-          if [ -n "$LEADSCOPE_RATE_LIMIT_SECRET" ] && [ "${#LEADSCOPE_RATE_LIMIT_SECRET}" -lt 32 ]; then
-            echo "::error::LEADSCOPE_RATE_LIMIT_SECRET must be at least 32 characters."
-            exit 1
-          fi
-          if [ -n "$SHOPIFY_TOKEN_ENCRYPTION_KEY" ]; then
-            node -e 'if (Buffer.from(process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY, "base64").length !== 32) { console.error("SHOPIFY_TOKEN_ENCRYPTION_KEY must be base64-encoded 32-byte key."); process.exit(1); }'
-          fi
-          bind_optional_secret LEADSCOPE_RATE_LIMIT_SECRET "$LEADSCOPE_RATE_LIMIT_SECRET"
+          ensure_generated_secret() {
+            name="$1"
+            if worker_has_secret "$name"; then
+              echo "Persistent Worker secret $name already exists; preserving it."
+            else
+              echo "Generating a new persistent Worker secret: $name (value will not be logged)."
+              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))' | npx wrangler secret put "$name" --name leadscope-ai
+            fi
+          }
+          ensure_generated_secret LEADSCOPE_RATE_LIMIT_SECRET
+          ensure_generated_secret SHOPIFY_TOKEN_ENCRYPTION_KEY
           bind_optional_secret OPENAI_API_KEY "$OPENAI_API_KEY"
           bind_optional_secret SHOPIFY_API_SECRET "$SHOPIFY_API_SECRET"
-          bind_optional_secret SHOPIFY_TOKEN_ENCRYPTION_KEY "$SHOPIFY_TOKEN_ENCRYPTION_KEY"
 
       - name: Diagnose Cloudflare Builds GitHub integration
         shell: bash
@@ -180,6 +194,13 @@ jobs:
             console.log("::warning::SUPABASE_SERVICE_ROLE_KEY is not available to the running Worker. Admin-backed features such as lead quotas and Shopify maintenance may fail.");
           } else {
             console.log("Worker confirms SUPABASE_SERVICE_ROLE_KEY is present (value not exposed).");
+          }
+          for (const key of ["rateLimitSecretConfigured", "openAIKeyConfigured", "shopifyApiSecretConfigured", "shopifyTokenEncryptionKeyConfigured"]) {
+            if (typeof health.checks?.[key] !== "boolean") {
+              console.error("Health endpoint is missing safe configuration signal: " + key);
+              process.exit(1);
+            }
+            console.log(health.checks[key] ? "Worker configuration present: " + key : "::warning::Worker configuration missing: " + key);
           }
           NODE
               exit 0
