@@ -22,6 +22,7 @@ export async function GET() {
   const supabaseAdminServiceRoleConfigured = Boolean(getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY"));
   const rateLimitSecretConfigured = Boolean((getRuntimeSecret("LEADSCOPE_RATE_LIMIT_SECRET") || "").length >= 32);
   const openAIKeyConfigured = Boolean(getRuntimeSecret("OPENAI_API_KEY"));
+  const shopifyApiKeyConfigured = Boolean(getRuntimeSecret("SHOPIFY_API_KEY"));
   const shopifyApiSecretConfigured = Boolean(getRuntimeSecret("SHOPIFY_API_SECRET"));
   const shopifyTokenEncryptionKey = getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY") || "";
   const shopifyTokenEncryptionKeyConfigured = Buffer.from(shopifyTokenEncryptionKey, "base64").length === 32;
@@ -50,6 +51,7 @@ export async function GET() {
         supabaseAdminServiceRoleConfigured,
         rateLimitSecretConfigured,
         openAIKeyConfigured,
+        shopifyApiKeyConfigured,
         shopifyApiSecretConfigured,
         shopifyTokenEncryptionKeyConfigured,
         cloudflareContextAvailable,
