@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getShopifyAccessToken } from "@/lib/shopify/access-token";
 import { getRuntimeSecret } from "@/lib/cloudflare-env";
+import { getShopifyTokenMaintenanceCutoffs } from "@/lib/shopify/token-maintenance";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,13 +36,14 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient();
-  const refreshBefore = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  const cutoffs = getShopifyTokenMaintenanceCutoffs();
   const { data: installations, error } = await admin.from("shopify_installations")
     .select("id")
     .eq("status", "active")
     .not("encrypted_refresh_token", "is", null)
-    .lte("refresh_token_expires_at", refreshBefore)
-    .order("refresh_token_expires_at", { ascending: true })
+    .gt("refresh_token_expires_at", cutoffs.now)
+    .or(`access_token_expires_at.lte.${cutoffs.accessTokenBefore},refresh_token_expires_at.lte.${cutoffs.refreshTokenBefore}`)
+    .order("access_token_expires_at", { ascending: true, nullsFirst: false })
     .limit(25);
 
   if (error) return NextResponse.json({ error: "Shopify token maintenance could not load installations." }, { status: 500 });

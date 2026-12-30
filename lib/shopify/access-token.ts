@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptShopifyToken, encryptShopifyToken } from "@/lib/shopify/security";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 type TokenRow = {
   id: string;
@@ -46,7 +47,7 @@ export async function getShopifyAccessToken(
   const forceRefresh = options.forceRefresh === true;
   let row = await readInstallation(admin, installationId);
 
-  if (isFresh(row) && (!forceRefresh || refreshTokenHasHealthyLifetime(row))) return decryptShopifyToken(row.encrypted_access_token);
+  if (!forceRefresh && isFresh(row)) return decryptShopifyToken(row.encrypted_access_token);
 
   if (!row.encrypted_refresh_token || !row.refresh_token_expires_at) {
     throw new Error("Shopify connection uses an outdated token format. Reconnect the store to renew authorization.");
@@ -74,21 +75,21 @@ export async function getShopifyAccessToken(
     for (let attempt = 0; attempt < 6; attempt++) {
       await new Promise((resolve) => setTimeout(resolve, 350));
       row = await readInstallation(admin, installationId);
-      if (isFresh(row) && (!forceRefresh || refreshTokenHasHealthyLifetime(row))) return decryptShopifyToken(row.encrypted_access_token);
+      if (!forceRefresh && isFresh(row)) return decryptShopifyToken(row.encrypted_access_token);
     }
     throw new Error("Shopify token refresh is already in progress. Retry the request shortly.");
   }
 
   try {
     row = await readInstallation(admin, installationId);
-    if (isFresh(row) && (!forceRefresh || refreshTokenHasHealthyLifetime(row))) return decryptShopifyToken(row.encrypted_access_token);
+    if (!forceRefresh && isFresh(row)) return decryptShopifyToken(row.encrypted_access_token);
     if (!row.encrypted_refresh_token || !row.refresh_token_expires_at ||
         new Date(row.refresh_token_expires_at).getTime() <= Date.now()) {
       throw new Error("Shopify refresh token is missing or expired. Reconnect the store.");
     }
 
-    const clientId = process.env.SHOPIFY_API_KEY;
-    const clientSecret = process.env.SHOPIFY_API_SECRET;
+    const clientId = getRuntimeSecret("SHOPIFY_API_KEY");
+    const clientSecret = getRuntimeSecret("SHOPIFY_API_SECRET");
     if (!clientId || !clientSecret) throw new Error("Shopify API credentials are not configured.");
 
     const body = new URLSearchParams({
