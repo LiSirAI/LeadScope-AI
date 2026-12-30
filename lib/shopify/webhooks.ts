@@ -31,7 +31,10 @@ const CREATE_SUBSCRIPTION_MUTATION = `
 `;
 
 function assertGraphqlSuccess<T>(response: ShopifyGraphqlResponse<T>) {
-  if (response.errors?.length) throw new Error("Shopify webhook API returned a GraphQL error.");
+  if (response.errors?.length) {
+    const messages = response.errors.map((item) => item.message).filter((message): message is string => Boolean(message)).join("; ");
+    throw new Error(messages.slice(0, 400) || "Shopify webhook API returned a GraphQL error.");
+  }
 }
 
 /**
@@ -102,7 +105,8 @@ export async function ensureShopifyWebhookSubscriptions(args: {
     assertGraphqlSuccess(createPayload);
     const result = createPayload.data?.webhookSubscriptionCreate;
     if (result?.userErrors?.length || !result?.webhookSubscription?.id) {
-      throw new Error(`Shopify rejected the ${topic} webhook subscription.`);
+      const messages = result?.userErrors?.map((item) => item.message).filter((message): message is string => Boolean(message)).join("; ");
+      throw new Error(`Shopify rejected ${topic}: ${(messages || "webhook subscription was not created").slice(0, 400)}`);
     }
     registered++;
   }

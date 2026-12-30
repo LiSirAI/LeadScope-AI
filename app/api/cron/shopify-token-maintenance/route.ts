@@ -78,8 +78,8 @@ export async function POST(request: NextRequest) {
         appUrl
       });
       return { ok: true, registered: result.registered, alreadyPresent: result.alreadyPresent };
-    } catch {
-      return { ok: false, registered: 0, alreadyPresent: 0 };
+    } catch (error) {
+      return { ok: false, registered: 0, alreadyPresent: 0, error: error instanceof Error ? error.message.slice(0, 400) : "Unknown Shopify webhook registration error." };
     }
   }));
 
@@ -96,7 +96,8 @@ export async function POST(request: NextRequest) {
       webhookStoresChecked: activeStores?.length ?? 0,
       webhooksRegistered,
       webhooksAlreadyPresent: webhookResults.reduce((sum, item) => sum + item.alreadyPresent, 0),
-      webhookFailed
+      webhookFailed,
+      webhookErrors: webhookResults.flatMap((item, index) => item.ok ? [] : [{ shopDomain: activeStores?.[index]?.shop_domain, error: item.error || "Webhook registration failed." }])
     },
     { status: refreshFailed || webhookFailed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
   );
