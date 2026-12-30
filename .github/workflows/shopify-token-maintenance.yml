@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/shopify-token-maintenance.yml"
+      - "app/api/cron/shopify-token-maintenance/route.ts"
+      - "lib/shopify/access-token.ts"
+      - "lib/shopify/webhooks.ts"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:

@@ -10,3 +10,10 @@ test("LeadScope registers all required shop-specific Shopify lifecycle and order
     "APP_SUBSCRIPTIONS_UPDATE"
   ]);
 });
+
+test("Webhook order payload allowlist excludes customer personal data", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../lib/shopify/webhooks.ts", import.meta.url), "utf8");
+  assert.match(source, /includeFields:\s*\["id",\s*"name",\s*"created_at",\s*"updated_at",\s*"financial_status",\s*"total_price",\s*"currency"\]/);
+  assert.doesNotMatch(source, /includeFields:[^\]]*(?:email|phone|first_name|last_name|shipping_address|billing_address)/i);
+});

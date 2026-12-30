@@ -81,7 +81,13 @@ export async function ensureShopifyWebhookSubscriptions(args: {
       headers,
       body: JSON.stringify({
         query: CREATE_SUBSCRIPTION_MUTATION,
-        variables: { topic, webhookSubscription: { uri: endpoint } }
+        variables: {
+          topic,
+          webhookSubscription: {
+            uri: endpoint,
+            includeFields: ["id", "name", "created_at", "updated_at", "financial_status", "total_price", "currency"]
+          }
+        }
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(12000)
