@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type SavedDraft = { id: string; type: "product" | "seo" | "traffic" | "social" | "email" | "ads"; productName: string; content: string; createdAt: string; audience?: string; features?: string; offer?: string; tone?: string; platforms?: string[] };
+type SavedDraft = { id: string; type: "product" | "landing" | "seo" | "traffic" | "social" | "email" | "ads"; productName: string; content: string; createdAt: string; audience?: string; features?: string; offer?: string; tone?: string; platforms?: string[] };
 
 type Labels = {
   title: string; intro: string; product: string; seo: string; traffic: string; social: string; email: string; ads: string;
@@ -15,7 +15,7 @@ type Labels = {
 export default function MarketingContentStudio({ workspaceId, language, labels }: {
   workspaceId: string; language: "en" | "de" | "zh"; labels: Labels;
 }) {
-  const [type, setType] = useState<"product" | "seo" | "traffic" | "social" | "email" | "ads">("product");
+  const [type, setType] = useState<"product" | "landing" | "seo" | "traffic" | "social" | "email" | "ads">("product");
   const [productName, setProductName] = useState("");
   const [audience, setAudience] = useState("");
   const [features, setFeatures] = useState("");
@@ -39,7 +39,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
       if (Array.isArray(parsed)) setSavedDrafts(parsed.filter((item): item is SavedDraft =>
         item && typeof item.id === "string" && typeof item.content === "string" &&
         typeof item.productName === "string" && typeof item.createdAt === "string" &&
-        ["product", "seo", "traffic", "social", "email", "ads"].includes(item.type)
+        ["product", "landing", "seo", "traffic", "social", "email", "ads"].includes(item.type)
       ).slice(0, 10));
     } catch {
       setDraftMessage(language === "zh" ? "无法读取本机保存的草稿。" : language === "de" ? "Gespeicherte lokale Entwürfe konnten nicht gelesen werden." : "Saved local drafts could not be loaded.");
@@ -124,9 +124,9 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     <section className="analytics-panel growth-content-studio">
       <div className="section-heading"><div><h2>{labels.title}</h2><p className="muted">{labels.intro}</p></div></div>
       <div className="growth-studio-types" role="group" aria-label="Content type">
-        {(["product", "seo", "traffic", "social", "email", "ads"] as const).map((item) => (
+        {(["product", "landing", "seo", "traffic", "social", "email", "ads"] as const).map((item) => (
           <button type="button" key={item} className={type === item ? "primary" : "ghost-button"} onClick={() => setType(item)}>
-            {labels[item]}
+            {item === "landing" ? (language === "zh" ? "落地页转化" : language === "de" ? "Landingpage" : "Landing page") : labels[item]}
           </button>
         ))}
       </div>
