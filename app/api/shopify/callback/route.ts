@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { encryptShopifyToken, validShopDomain, verifyShopifyQuery, safeEqual } from "@/lib/shopify/security";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
@@ -12,9 +13,9 @@ export async function GET(request: NextRequest) {
   const code = params.get("code");
   const state = params.get("state");
   const timestamp = Number(params.get("timestamp") || 0);
-  const secret = process.env.SHOPIFY_API_SECRET;
-  const clientId = process.env.SHOPIFY_API_KEY;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const secret = getRuntimeSecret("SHOPIFY_API_SECRET");
+  const clientId = getRuntimeSecret("SHOPIFY_API_KEY");
+  const siteUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL");
   const jar = await cookies();
   const expectedState = jar.get("leadscope_shopify_state")?.value || "";
   const tenantId = jar.get("leadscope_shopify_tenant")?.value || "";
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
   };
 
   if (!secret || !clientId || !siteUrl) return NextResponse.json({ error: "Shopify integration is not configured." }, { status: 503 });
-  const encryptionKey = process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY;
+  const encryptionKey = getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY");
   if (!encryptionKey || Buffer.from(encryptionKey, "base64").length !== 32) {
     return NextResponse.json({
       error: "Shopify token encryption is not configured correctly. Set SHOPIFY_TOKEN_ENCRYPTION_KEY to a base64-encoded 32-byte key before connecting a store."
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
   }
 
   const grantedScopes = (tokenData.scope || "").split(",").map((scope) => scope.trim()).filter(Boolean);
-  const requiredScopes = (process.env.SHOPIFY_SCOPES || "read_orders").split(",").map((scope) => scope.trim()).filter(Boolean);
+  const requiredScopes = (getRuntimeSecret("SHOPIFY_SCOPES") || "read_orders").split(",").map((scope) => scope.trim()).filter(Boolean);
   const missingScopes = requiredScopes.filter((scope) => !grantedScopes.includes(scope));
   if (missingScopes.length > 0) {
     clearState();
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
     }, { status: 403 });
   }
 
-  const shopInfoResponse = await fetch(`https://${shop}/admin/api/${process.env.SHOPIFY_API_VERSION || "2026-10"}/graphql.json`, {
+  const shopInfoResponse = await fetch(`https://${shop}/admin/api/${getRuntimeSecret("SHOPIFY_API_VERSION") || "2026-10"}/graphql.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": tokenData.access_token },
     body: JSON.stringify({ query: "query { shop { id myshopifyDomain } }" }),
@@ -157,7 +158,7 @@ export async function GET(request: NextRequest) {
       refresh_token_expires_at: new Date(Date.now() + tokenData.refresh_token_expires_in! * 1000).toISOString(),
       refresh_lock_until: null,
       scopes: grantedScopes,
-      api_version: process.env.SHOPIFY_API_VERSION || "2026-10",
+      api_version: getRuntimeSecret("SHOPIFY_API_VERSION") || "2026-10",
       status: "active",
       uninstalled_at: null,
       updated_at: new Date().toISOString()
@@ -171,7 +172,7 @@ export async function GET(request: NextRequest) {
   // App-specific webhook subscriptions are managed by Shopify from
   // shopify.app.toml and deployed with `shopify app deploy`. Avoid per-shop
   // GraphQL registration, which duplicates app-level subscriptions.
-  const webhookStatus = process.env.SHOPIFY_WEBHOOKS_CONFIGURED === "true" ? "registered" : "pending";
+  const webhookStatus = getRuntimeSecret("SHOPIFY_WEBHOOKS_CONFIGURED") === "true" ? "registered" : "pending";
 
   clearState();
   return NextResponse.redirect(new URL(`/sources?shopify=connected&webhooks=${webhookStatus}`, siteUrl));

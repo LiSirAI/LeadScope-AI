@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
 import { validShopDomain, verifyShopifyWebhook } from "@/lib/shopify/security";
 import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
@@ -18,7 +19,7 @@ type OrderPayload = {
 };
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.SHOPIFY_API_SECRET;
+  const secret = getRuntimeSecret("SHOPIFY_API_SECRET");
   if (!secret) return NextResponse.json({ error: "Webhook verification is not configured." }, { status: 500 });
 
   const bodyRead = await readLimitedBody(request, 2_000_000);
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 });
   }
 
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Webhook storage is not configured." }, { status: 500 });
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.json({ error: "Webhook storage is not configured." }, { status: 500 });
   const admin = createAdminClient();
   const { data: claim, error: claimError } = await admin.rpc("claim_shopify_webhook_delivery", {
     p_shop_domain: shop,

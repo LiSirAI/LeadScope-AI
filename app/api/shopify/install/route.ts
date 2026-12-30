@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createOAuthState, validShopDomain } from "@/lib/shopify/security";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
@@ -26,16 +27,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Only workspace owners and admins can connect Shopify." }, { status: 403 });
   }
 
-  const clientId = process.env.SHOPIFY_API_KEY;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-  const secret = process.env.SHOPIFY_API_SECRET;
+  const clientId = getRuntimeSecret("SHOPIFY_API_KEY");
+  const siteUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL");
+  const secret = getRuntimeSecret("SHOPIFY_API_SECRET");
   if (!clientId || !secret || !siteUrl) {
     return NextResponse.json({ error: "Shopify server configuration is incomplete." }, { status: 503 });
   }
 
   const state = createOAuthState();
   const callback = siteUrl.replace(/\/$/, "") + "/api/shopify/callback";
-  const scopes = process.env.SHOPIFY_SCOPES || "read_orders";
+  const scopes = getRuntimeSecret("SHOPIFY_SCOPES") || "read_orders";
   const authorize = new URL("https://" + shop + "/admin/oauth/authorize");
   authorize.searchParams.set("client_id", clientId);
   authorize.searchParams.set("scope", scopes);
