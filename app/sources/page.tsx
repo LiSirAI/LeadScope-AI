@@ -35,8 +35,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
     getRuntimeSecret("SHOPIFY_API_KEY") &&
     getRuntimeSecret("SHOPIFY_API_SECRET") &&
     getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY") &&
-    getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY") &&
-    getRuntimeSecret("NEXT_PUBLIC_SITE_URL")
+    getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")
   );
   const serviceRoleConfigured = Boolean(getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY"));
   const rateLimitConfigured = Boolean(getRuntimeSecret("LEADSCOPE_RATE_LIMIT_SECRET"));
