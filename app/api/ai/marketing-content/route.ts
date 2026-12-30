@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
   const format = {
     product: "Write a conversion-focused product page description with a short headline, benefit-led paragraphs and concise feature bullets.",
     seo: "Create an SEO title (max 60 characters), meta description (max 155 characters), primary search phrase and 5 related search phrases.",
-    social: "Create one organic social post with a strong but honest opening, customer benefit, a clear call to action and 5 relevant hashtags.",
+    social: "Create a coordinated organic social content pack for Instagram, TikTok, Facebook, Pinterest and LinkedIn. For each platform provide a platform-native opening hook, concise post/caption, one clear CTA and suitable hashtags (where appropriate). Then provide a 7-day posting sequence, 3 reusable content angles, a short-form video/reel storyboard with shot-by-shot guidance, a suggested thumbnail/cover design direction, and accessible image alt text. Adapt length and tone to each platform; do not copy-paste the same caption everywhere.",
     email: "Create a permission-based marketing email with 3 subject line options, preview text, concise body and one clear call to action.",
     ads: "Create 3 distinct paid-ad concepts. For each provide an angle, primary text, headline, description and CTA. Include concise variants suitable for search and social placements. Make no unsupported claims and clearly mark any offer details that the merchant has not supplied as placeholders."
   }[type];
@@ -109,7 +109,8 @@ export async function POST(request: NextRequest) {
     "Use only facts supplied by the merchant. Never invent certifications, reviews, guarantees, product performance, stock scarcity, discounts, shipping promises or health claims.",
     "Do not imply a customer has consented to marketing. For email, remind the merchant to send only to recipients with valid marketing permission and include their unsubscribe process.",
     "Avoid keyword stuffing, deceptive urgency and unsupported superlatives. Make the output practical and ready for merchant review.",
-    ...(type === "seo" ? ["SEO note: you do not have live keyword-volume or ranking data. Present keyword ideas as hypotheses, group them by likely search intent, and never invent search volumes, difficulty scores or ranking positions. Include a suggested page outline and internal-link ideas."] : []),
+    ...(type === "seo" ? ["SEO note: you do not have live keyword-volume or ranking data. Present keyword ideas as hypotheses, group them by likely search intent, and never invent search volumes, difficulty scores or ranking positions. Include a suggested page outline, internal-link ideas, FAQ questions, image alt-text suggestions, and a practical on-page SEO checklist."] : []),
+    ...(type === "ads" ? ["Creative direction: for each ad concept, add a visual brief for a designer or image-generation tool (composition, subject, background, focal point, typography hierarchy and format such as 1:1, 4:5 or 9:16). Ensure the creative is legible on mobile and clearly state which claims need merchant verification."] : []),
     "Merchant brief:",
     JSON.stringify({ productName, audience, features, offer })
   ].join("\n\n");
