@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRuntimeSecret } from "@/lib/cloudflare-env";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,20 @@ export async function GET() {
   // Expose only a boolean readiness signal, never the secret or its value.
   const maintenanceSecret = getRuntimeSecret("LEADSCOPE_CRON_SECRET");
   const maintenanceSecretConfigured = Boolean(maintenanceSecret && maintenanceSecret.length >= 32);
+  let cloudflareContextAvailable = false;
+  let workerSecretBindingPresent = false;
+  try {
+    const context = getCloudflareContext();
+    cloudflareContextAvailable = true;
+    const binding = (context.env as Record<string, unknown>).LEADSCOPE_CRON_SECRET;
+    workerSecretBindingPresent = typeof binding === "string" && binding.length >= 32;
+  } catch {
+    // Keep diagnostics safe when no Cloudflare request context is available.
+  }
+  const processEnvSecretPresent = Boolean(
+    typeof process.env.LEADSCOPE_CRON_SECRET === "string" &&
+      process.env.LEADSCOPE_CRON_SECRET.length >= 32
+  );
 
   return NextResponse.json(
     {
@@ -25,6 +40,9 @@ export async function GET() {
       checks: {
         supabasePublicConfig: supabaseConfigured,
         maintenanceSecretConfigured,
+        cloudflareContextAvailable,
+        workerSecretBindingPresent,
+        processEnvSecretPresent,
       },
       timestamp: new Date().toISOString(),
     },
