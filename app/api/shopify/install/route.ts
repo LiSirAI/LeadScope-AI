@@ -27,12 +27,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Only workspace owners and admins can connect Shopify." }, { status: 403 });
   }
 
-  const clientId = getRuntimeSecret("SHOPIFY_API_KEY");
-  const siteUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL");
-  const secret = getRuntimeSecret("SHOPIFY_API_SECRET");
-  if (!clientId || !secret || !siteUrl) {
-    return NextResponse.json({ error: "Shopify server configuration is incomplete." }, { status: 503 });
+  const requiredConfig = {
+    SHOPIFY_API_KEY: getRuntimeSecret("SHOPIFY_API_KEY"),
+    SHOPIFY_API_SECRET: getRuntimeSecret("SHOPIFY_API_SECRET"),
+    NEXT_PUBLIC_SITE_URL: getRuntimeSecret("NEXT_PUBLIC_SITE_URL")
+  };
+  const missingConfig = Object.entries(requiredConfig)
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (missingConfig.length > 0) {
+    return NextResponse.json({
+      error: "Shopify server configuration is incomplete.",
+      missing: missingConfig
+    }, { status: 503 });
   }
+  const clientId = requiredConfig.SHOPIFY_API_KEY!;
+  const siteUrl = requiredConfig.NEXT_PUBLIC_SITE_URL!;
+  const secret = requiredConfig.SHOPIFY_API_SECRET!;
 
   const state = createOAuthState();
   const callback = siteUrl.replace(/\/$/, "") + "/api/shopify/callback";
