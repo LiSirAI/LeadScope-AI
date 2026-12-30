@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
-import { addLeadNote, createLead, eraseLeadPersonalData, signOut, updateLeadStatus } from "@/app/actions";
+import { addLeadNote, createLead, eraseLeadPersonalData, updateLeadStatus } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 
 type Tenant = { id: string; name: string };
@@ -74,7 +75,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   };
   const count = (status: string) => statusCounts[status] ?? leads.filter((l) => l.status === status).length;
   return <main className="dashboard">
-    <header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
+    <AppNavigation email={user.email ?? ""} activePath="/leads" />
     <section className="content">
       <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>{translate(locale,"leadsTitle")}</h1>
       <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown. Follow-up scores are transparent heuristics based on record completeness, status and recency, not AI predictions.</p>
