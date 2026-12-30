@@ -19,7 +19,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const { data: membershipRows } = await supabase.from("tenant_members").select("tenant_id,role").eq("user_id", user.id);
   const memberships = membershipRows ?? [];
   const tenantIds = memberships.map((row) => row.tenant_id);
-  if (!tenantIds.length) return <main className="dashboard"><section className="content"><h1>{translate(locale,"teamTitle")}</h1><p className="muted">Create a workspace before inviting team members.</p><Link href="/">Back to dashboard</Link></section></main>;
+  if (!tenantIds.length) return <main className="dashboard"><AppNavigation email={user.email ?? ""} activePath="/team" /><section className="content"><h1>{translate(locale,"teamTitle")}</h1><p className="muted">Create a workspace before inviting team members.</p><Link href="/">Back to dashboard</Link></section></main>;
   const { data: tenantRows } = await supabase.from("tenants").select("id,name").in("id", tenantIds).order("created_at");
   const tenants = (tenantRows ?? []) as Tenant[];
   const tenantId = tenantIds.includes(params.workspace || "") ? params.workspace! : tenantIds[0];
