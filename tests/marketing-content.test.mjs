@@ -7,6 +7,7 @@ test("AI marketing API supports a practical traffic acquisition playbook", async
   assert.match(source, /const TYPES = \[[^\]]*"traffic"[^\]]*\] as const/);
   assert.match(source, /traffic:\s*"Build a practical 14-day customer-acquisition playbook/);
   assert.match(source, /type === "social" \|\| type === "traffic"/);
+  assert.match(source, /\(type === "social" \|\| type === "traffic"\) && platforms\.length === 0/);
   assert.match(source, /Do not assume an advertising budget/);
 });
 
