@@ -1,0 +1,285 @@
+name: Deploy LeadScope AI to Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      LEADSCOPE_CRON_SECRET: ${{ secrets.LEADSCOPE_CRON_SECRET }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      SHOPIFY_API_SECRET: ${{ secrets.SHOPIFY_API_SECRET }}
+      CLOUDFLARE_ACCOUNT_ID: 625baf572110bc3af82090164cb4bc1d
+      NEXT_PUBLIC_SUPABASE_URL: https://iiqoiyoyzociltokosdw.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0oOKRRZ4zHZntHFSOwAmyg_Hdt88BIk
+      NEXT_PUBLIC_SITE_URL: https://leadscope-ai.136515088.workers.dev
+    steps:
+      - name: Validate Cloudflare deployment authorization
+        shell: bash
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Missing GitHub Actions secret CLOUDFLARE_API_TOKEN."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Missing Cloudflare account ID."
+            exit 1
+          fi
+      - name: Download repository source (SHA-256 repository compatible)
+        shell: bash
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \
+            https://api.github.com/repos/LiSirAI/LeadScope-AI/tarball/$GITHUB_SHA \
+            -o /tmp/leadscope-source.tar.gz
+          tar -xzf /tmp/leadscope-source.tar.gz --strip-components=1
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Audit Worker secret names without exposing values
+        shell: bash
+        run: |
+          if ! npx wrangler secret list --name leadscope-ai --format json > /tmp/leadscope-worker-secrets.json; then
+            echo "::warning::Worker secret inventory was unavailable; deployment will continue."
+            exit 0
+          fi
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const entries = JSON.parse(fs.readFileSync("/tmp/leadscope-worker-secrets.json", "utf8"));
+          const names = new Set(entries.map((entry) => entry.name));
+          const groups = {
+            core: ["SUPABASE_SERVICE_ROLE_KEY", "LEADSCOPE_RATE_LIMIT_SECRET"],
+            tracking: ["TURNSTILE_SECRET_KEY"],
+            ai: ["OPENAI_API_KEY"],
+            shopify: ["SHOPIFY_API_SECRET", "SHOPIFY_TOKEN_ENCRYPTION_KEY"],
+            maintenance: ["LEADSCOPE_CRON_SECRET"],
+            shopifyPartnerBilling: ["SHOPIFY_PARTNER_API_TOKEN"]
+          };
+          for (const [feature, required] of Object.entries(groups)) {
+            const missing = required.filter((name) => !names.has(name));
+            console.log(missing.length
+              ? `::warning::${feature} secrets missing: ${missing.join(", ")}`
+              : `Worker secret check passed: ${feature}`);
+          }
+          NODE
+      - name: Bind Shopify token maintenance secret to production Worker
+        shell: bash
+        run: |
+          if [ -z "$LEADSCOPE_CRON_SECRET" ]; then
+            echo "::error::Missing GitHub Actions secret LEADSCOPE_CRON_SECRET."
+            exit 1
+          fi
+          if [ "${#LEADSCOPE_CRON_SECRET}" -lt 32 ]; then
+            echo "::error::LEADSCOPE_CRON_SECRET must be at least 32 characters."
+            exit 1
+          fi
+          printf '%s' "$LEADSCOPE_CRON_SECRET" | npx wrangler secret put LEADSCOPE_CRON_SECRET --name leadscope-ai
+
+      - name: Bind Supabase service role key to production Worker
+        shell: bash
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::GitHub Actions secret SUPABASE_SERVICE_ROLE_KEY is not configured. Supabase admin features will remain unavailable until it is added."
+            exit 0
+          fi
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name leadscope-ai
+      - name: Bind optional application secrets to production Worker
+        shell: bash
+        run: |
+          if [ ! -s /tmp/leadscope-worker-secrets.json ]; then
+            echo "::error::Cannot safely inspect existing Worker secrets; refusing to generate or replace persistent encryption keys."
+            exit 1
+          fi
+          worker_has_secret() {
+            node - "$1" <<'NODE'
+          const fs = require("node:fs");
+          const name = process.argv[2];
+          const entries = JSON.parse(fs.readFileSync("/tmp/leadscope-worker-secrets.json", "utf8"));
+          process.exit(entries.some((entry) => entry.name === name) ? 0 : 1);
+          NODE
+          }
+          bind_optional_secret() {
+            name="$1"
+            value="$2"
+            if [ -n "$value" ]; then
+              printf '%s' "$value" | npx wrangler secret put "$name" --name leadscope-ai
+            elif worker_has_secret "$name"; then
+              echo "Worker secret $name already exists; preserving it."
+            else
+              echo "::warning::GitHub Actions secret $name is not configured; its production feature remains unavailable."
+            fi
+          }
+          ensure_generated_secret() {
+            name="$1"
+            if worker_has_secret "$name"; then
+              echo "Persistent Worker secret $name already exists; preserving it."
+            else
+              echo "Generating a new persistent Worker secret: $name (value will not be logged)."
+              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))' | npx wrangler secret put "$name" --name leadscope-ai
+            fi
+          }
+          ensure_generated_secret LEADSCOPE_RATE_LIMIT_SECRET
+          ensure_generated_secret SHOPIFY_TOKEN_ENCRYPTION_KEY
+          bind_optional_secret OPENAI_API_KEY "$OPENAI_API_KEY"
+          bind_optional_secret SHOPIFY_API_SECRET "$SHOPIFY_API_SECRET"
+
+      - name: Diagnose Cloudflare Builds GitHub integration
+        shell: bash
+        continue-on-error: true
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          scripts_status="$(curl -sS -o /tmp/cf-workers-scripts.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/workers/scripts" || true)"
+          echo "Cloudflare Workers Scripts API HTTP: $scripts_status"
+          if [ "$scripts_status" != "200" ]; then
+            node -e 'const x=require("/tmp/cf-workers-scripts.json"); console.log(JSON.stringify({success:x.success,errors:x.errors?.map(e=>({code:e.code,message:e.message}))}))' || true
+            echo "::warning::Could not enumerate Worker scripts; verify the token has Workers Scripts read access."
+            exit 0
+          fi
+          tag="$(node -e 'const x=require("/tmp/cf-workers-scripts.json"); const w=(x.result||[]).find(v=>v.id==="leadscope-ai"); if(w?.tag) process.stdout.write(w.tag)')"
+          if [ -z "$tag" ]; then
+            echo "::warning::Worker leadscope-ai was not returned by the scripts API; Builds configuration cannot be inspected."
+            exit 0
+          fi
+          builds_status="$(curl -sS -o /tmp/cf-builds-config.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/builds/workers/$tag" || true)"
+          echo "Cloudflare Builds configuration API HTTP: $builds_status"
+          if [ "$builds_status" = "200" ]; then
+            node - <<'NODE'
+          const x=require("/tmp/cf-builds-config.json");
+          const g=x.result?.git_repository;
+          console.log(JSON.stringify({configured:true,provider:g?.provider_type,account:g?.provider_account_name,repository:g?.repo_name,branch:g?.branch}));
+          NODE
+          else
+            node - <<'NODE'
+          const x=require("/tmp/cf-builds-config.json");
+          console.log(JSON.stringify({configured:false,success:x.success,errors:x.errors?.map(e=>({code:e.code,message:e.message}))}));
+          NODE
+            echo "::warning::Cloudflare Builds API could not read this Worker's Git configuration. The current deployment token may be account-owned or lack Workers Builds Configuration permissions."
+          fi
+      - name: Build and deploy Cloudflare Worker
+        run: npm run cf:deploy
+      - name: Verify Worker health endpoint
+        shell: bash
+        run: |
+          url="${NEXT_PUBLIC_SITE_URL%/}/api/health"
+          for attempt in {1..12}; do
+            status="$(curl -sS -o health.json -w '%{http_code}' "$url" || true)"
+            if [ "$status" = "200" ]; then
+              cat health.json
+              node - <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("health.json", "utf8"));
+          if (typeof health.checks?.maintenanceSecretConfigured !== "boolean") {
+            console.log("::warning::Health endpoint does not expose maintenanceSecretConfigured; verify the deployed Worker revision.");
+          } else if (!health.checks.maintenanceSecretConfigured) {
+            console.log("::warning::LEADSCOPE_CRON_SECRET is not available to the running Worker. Shopify token maintenance will return HTTP 401.");
+          } else {
+            console.log("Worker confirms LEADSCOPE_CRON_SECRET is present (value not exposed).");
+          }
+          if (health.checks?.supabaseAdminServiceRoleConfigured !== true) {
+            console.log("::warning::SUPABASE_SERVICE_ROLE_KEY is not available to the running Worker. Admin-backed features such as lead quotas and Shopify maintenance may fail.");
+          } else {
+            console.log("Worker confirms SUPABASE_SERVICE_ROLE_KEY is present (value not exposed).");
+          }
+          for (const key of ["rateLimitSecretConfigured", "openAIKeyConfigured", "shopifyApiSecretConfigured", "shopifyTokenEncryptionKeyConfigured"]) {
+            if (typeof health.checks?.[key] !== "boolean") {
+              console.error("Health endpoint is missing safe configuration signal: " + key);
+              process.exit(1);
+            }
+            console.log(health.checks[key] ? "Worker configuration present: " + key : "::warning::Worker configuration missing: " + key);
+          }
+          NODE
+              exit 0
+            fi
+            echo "Health check attempt $attempt returned HTTP $status"
+            sleep 10
+          done
+          echo "::error::Cloudflare deployment did not pass the health check at $url"
+          cat health.json || true
+          exit 1
+
+      - name: Verify maintenance endpoint accepts the configured secret
+        shell: bash
+        run: |
+          base="${NEXT_PUBLIC_SITE_URL%/}"
+          status="$(curl -sS -o /tmp/leadscope-maintenance-auth.json -w '%{http_code}' \
+            -X POST -H "Authorization: Bearer ${LEADSCOPE_CRON_SECRET}" \
+            -H 'Content-Type: application/json' --data '{}' \
+            "$base/api/cron/shopify-token-maintenance?auth_check=1" || true)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Maintenance auth verification expected HTTP 200, received $status"
+            cat /tmp/leadscope-maintenance-auth.json || true
+            exit 1
+          fi
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync("/tmp/leadscope-maintenance-auth.json", "utf8"));
+          if (result.authorized !== true) {
+            console.error("Maintenance endpoint did not confirm authorization.");
+            process.exit(1);
+          }
+          console.log("Production Worker accepted the configured maintenance bearer secret.");
+          NODE
+
+      - name: Verify unauthenticated API requests are rejected
+        shell: bash
+        run: |
+          base="${NEXT_PUBLIC_SITE_URL%/}"
+          check_unauthorized() {
+            method="$1"
+            path="$2"
+            status="$(curl -sS -o /tmp/leadscope-api-smoke.json -w '%{http_code}' -X "$method" -H 'Content-Type: application/json' --data '{}' "$base$path" || true)"
+            if [ "$status" != "401" ]; then
+              echo "::error::Expected HTTP 401 for $method $path, received $status"
+              cat /tmp/leadscope-api-smoke.json || true
+              exit 1
+            fi
+            echo "Protected route correctly rejected unauthenticated request: $method $path"
+          }
+          check_unauthorized POST /api/ai/insights
+          check_unauthorized POST /api/ai/marketing-content
+          check_unauthorized POST /api/shopify/sync
+          check_unauthorized POST /api/shopify/billing/subscribe
+          check_unauthorized POST /api/cron/shopify-token-maintenance
+
+      - name: Verify Shopify install preserves OAuth request through login
+        shell: bash
+        run: |
+          base="${NEXT_PUBLIC_SITE_URL%/}"
+          shop="leadscope-smoke.myshopify.com"
+          workspace="00000000-0000-4000-8000-000000000000"
+          status="$(curl -sS -D /tmp/leadscope-install-headers.txt -o /tmp/leadscope-install-body.txt -w '%{http_code}' "$base/api/shopify/install?shop=$shop&workspace=$workspace" || true)"
+          if [ "$status" != "307" ]; then
+            echo "::error::Expected HTTP 307 login redirect for unauthenticated Shopify install, received $status"
+            cat /tmp/leadscope-install-body.txt || true
+            exit 1
+          fi
+          location="$(awk 'BEGIN{IGNORECASE=1} /^location:/{sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit}' /tmp/leadscope-install-headers.txt)"
+          node - "$base" "$location" "$shop" "$workspace" <<'NODE'
+          const [base, location, shop, workspace] = process.argv.slice(2);
+          const target = new URL(location, base);
+          const next = target.searchParams.get("next") || "";
+          if (target.pathname !== "/login" ||
+              !next.startsWith("/api/shopify/install?") ||
+              !next.includes("shop=" + shop) ||
+              !next.includes("workspace=" + workspace)) {
+            console.error("Shopify install redirect did not preserve the original OAuth request.");
+            console.error({ pathname: target.pathname, next });
+            process.exit(1);
+          }
+          console.log("Shopify install redirect preserves shop and workspace through login.");
+          NODE
