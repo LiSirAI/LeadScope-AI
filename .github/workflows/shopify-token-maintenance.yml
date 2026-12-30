@@ -3,6 +3,7 @@ name: Shopify token maintenance
 on:
   # Execute immediately when this workflow configuration changes.
   # Post-deploy run verifies token maintenance and shop-specific webhook reconciliation on the live Worker.
+  # Re-run this workflow after the request-origin fallback is deployed.
   push:
     branches: [main]
     paths:
