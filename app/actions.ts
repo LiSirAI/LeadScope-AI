@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 import { createHash, randomBytes } from "node:crypto";
 
 function value(formData: FormData, key: string) {
@@ -160,7 +161,7 @@ export async function createLead(formData: FormData) {
   if (!["owner", "admin", "sales"].includes(member.role)) redirect("/leads?error=Your%20workspace%20role%20is%20read-only%20for%20CRM%20changes");
   const { data: store } = await supabase.from("stores").select("id").eq("id", storeId).eq("tenant_id", tenantId).maybeSingle();
   if (!store) redirect("/leads?error=Invalid%20website%20source");
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/leads?error=Lead%20quota%20service%20is%20not%20configured");
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) redirect("/leads?error=Lead%20quota%20service%20is%20not%20configured");
   const admin = createAdminClient();
   // Capture the UTC quota month before reserving usage so a month boundary
   // cannot make a failed lead insert refund the following month's allowance.
@@ -357,7 +358,7 @@ export async function inviteWorkspaceMember(formData: FormData) {
 
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) redirect("/team?error=Invitation%20service%20is%20not%20configured");
   const admin = createAdminClient();
   const { error: saveError } = await admin.from("workspace_invitations").upsert({
     tenant_id: tenantId, email, role, invited_by: user.id, status: "pending",
@@ -386,7 +387,7 @@ export async function acceptWorkspaceInvitation(formData: FormData) {
   if (!user || !user.email) redirect("/login?next=" + encodeURIComponent(`/team/accept?token=${token}`));
 
   const tokenHash = createHash("sha256").update(token).digest("hex");
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) redirect("/team?error=Invitation%20service%20is%20not%20configured");
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) redirect("/team?error=Invitation%20service%20is%20not%20configured");
   const admin = createAdminClient();
   const { data: invitation, error } = await admin.from("workspace_invitations").select("id,tenant_id,email,role,status,expires_at")
     .eq("token_hash", tokenHash).maybeSingle();
