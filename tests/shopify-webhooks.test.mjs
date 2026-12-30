@@ -89,3 +89,21 @@ test("Consent withdrawal reads the Supabase service key from Cloudflare runtime 
   assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
   assert.doesNotMatch(source, /process\.env\.SUPABASE_SERVICE_ROLE_KEY/);
 });
+
+test("Shopify billing routes and Partner API read server secrets from Worker bindings", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const paths = [
+    "../app/api/shopify/billing/cancel/route.ts",
+    "../app/api/shopify/billing/return/route.ts",
+    "../app/api/shopify/billing/status/route.ts",
+    "../app/api/shopify/billing/subscribe/route.ts",
+    "../lib/shopify/partner.ts"
+  ];
+  const sources = await Promise.all(paths.map((path) => readFile(new URL(path, import.meta.url), "utf8")));
+  for (const source of sources) {
+    assert.match(source, /getRuntimeSecret/);
+    assert.doesNotMatch(source, /process\.env\.(?:SUPABASE_SERVICE_ROLE_KEY|SHOPIFY_PARTNER_ID|SHOPIFY_PARTNER_API_TOKEN|SHOPIFY_APP_GID|SHOPIFY_APP_HANDLE|SHOPIFY_PARTNER_API_VERSION|SHOPIFY_PLAN_HANDLE_)/);
+  }
+  assert.match(sources[0], /getRuntimeSecret\("SHOPIFY_PARTNER_API_TOKEN"\)/);
+  assert.match(sources[4], /getRuntimeSecret\("SHOPIFY_PARTNER_API_TOKEN"\)/);
+});
