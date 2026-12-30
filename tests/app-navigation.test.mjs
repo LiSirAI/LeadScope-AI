@@ -32,3 +32,10 @@ test("empty workspace pages keep the primary navigation available", async () => 
   assert.match(leads, /if \(!tenantIds\.length\) return <main className="dashboard"><AppNavigation[^>]*activePath="\/leads"/);
   assert.match(team, /if \(!tenantIds\.length\) return <main className="dashboard"><AppNavigation[^>]*activePath="\/team"/);
 });
+
+test("merchant sources dashboard does not expose developer installation snippets", async () => {
+  const source = await readFile(new URL("../app/sources/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /SourceSetupTools|Show tracking script|Copy code|Show accept code|Show reject code|Customer enquiry form integration/);
+  assert.match(source, /no installation code is shown in this dashboard/i);
+  assert.match(source, /tracking remains OFF until installation and consent handling have been completed/i);
+});
