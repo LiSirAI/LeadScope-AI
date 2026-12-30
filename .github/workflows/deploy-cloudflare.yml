@@ -19,6 +19,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       LEADSCOPE_CRON_SECRET: ${{ secrets.LEADSCOPE_CRON_SECRET }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       CLOUDFLARE_ACCOUNT_ID: 625baf572110bc3af82090164cb4bc1d
       NEXT_PUBLIC_SUPABASE_URL: https://iiqoiyoyzociltokosdw.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0oOKRRZ4zHZntHFSOwAmyg_Hdt88BIk
@@ -86,6 +87,15 @@ jobs:
             exit 1
           fi
           printf '%s' "$LEADSCOPE_CRON_SECRET" | npx wrangler secret put LEADSCOPE_CRON_SECRET --name leadscope-ai
+
+      - name: Bind Supabase service role key to production Worker
+        shell: bash
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::GitHub Actions secret SUPABASE_SERVICE_ROLE_KEY is not configured. Supabase admin features will remain unavailable until it is added."
+            exit 0
+          fi
+          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY --name leadscope-ai
       - name: Diagnose Cloudflare Builds GitHub integration
         shell: bash
         continue-on-error: true
