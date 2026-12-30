@@ -116,7 +116,9 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
       }).join(" · ")
     : "—";
 
+  const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error ?? shopifyLookupError;
   const recommendations: Recommendation[] = [];
+  if (!dataError) {
   if (hasShopify === false) recommendations.push({
     priority: "high",
     title: locale === "zh" ? "连接 Shopify，打通商品与订单数据" : locale === "de" ? "Shopify verbinden und Produkt- und Bestelldaten verknüpfen" : "Connect Shopify to unlock store growth data",
@@ -161,6 +163,8 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   });
 
   const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error ?? shopifyLookupError;
+
+  }
   return (
     <main className="dashboard">
       <AppNavigation email={user.email ?? ""} activePath="/growth" />
@@ -173,14 +177,14 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
         {params.campaign_created && <p className="notice success">{translate(locale, "campaignCreated")}</p>}
         {params.error && <p className="notice error">{params.error}</p>}
         <div className="metrics-grid growth-metrics">
-          <article className="metric-card"><span className="metric-label">{translate(locale, "sessions")}</span><strong className="metric-value">{sessions.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
-          <article className="metric-card"><span className="metric-label">{translate(locale, "leads")}</span><strong className="metric-value">{leads.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
-          <article className="metric-card"><span className="metric-label">{translate(locale, "shopifyOrders")}</span><strong className="metric-value">{orders.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
-          <article className="metric-card"><span className="metric-label">{translate(locale, "paidShopifyValue")}</span><strong className="metric-value growth-revenue">{revenueLabel}</strong><span className="metric-note">Paid orders in synced data</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "sessions")}</span><strong className="metric-value">{dataError ? "—" : sessions.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "leads")}</span><strong className="metric-value">{dataError ? "—" : leads.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "shopifyOrders")}</span><strong className="metric-value">{dataError ? "—" : orders.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "paidShopifyValue")}</span><strong className="metric-value growth-revenue">{dataError ? "—" : revenueLabel}</strong><span className="metric-note">Paid orders in synced data</span></article>
         </div>
         <section className="analytics-panel growth-campaign-performance">
           <div className="section-heading"><div><h2>{translate(locale, "campaignPerformanceTitle")}</h2><p className="muted">{translate(locale, "campaignPerformanceIntro")}</p></div></div>
-          {campaignBreakdown.length ? (
+          {dataError ? <p className="notice error">{translate(locale, "growthDataUnavailable")}</p> : campaignBreakdown.length ? (
             <div className="growth-campaign-list">
               {campaignBreakdown.map((item) => <div className="growth-campaign-row" key={item.campaign}>
                 <div><strong>{item.campaign}</strong><span>{item.source} · {item.medium}</span></div>
@@ -191,7 +195,9 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           <p className="fineprint">{translate(locale, "campaignPerformanceSample")}</p>
         </section>
         <div className="section-heading growth-heading"><div><h2>{translate(locale, "growthActions")}</h2><p className="muted">{translate(locale, "growthActionsIntro")}</p></div><span className="status-pill">{recommendations.length} {translate(locale, "recommendations")}</span></div>
-        {recommendations.length === 0 ? (
+        {dataError ? (
+          <section className="analytics-panel"><h2>{translate(locale, "growthDataUnavailable")}</h2><p className="muted">{translate(locale, "growthDisclaimer")}</p></section>
+        ) : recommendations.length === 0 ? (
           <section className="analytics-panel"><h2>{translate(locale, "growthNoActions")}</h2><p className="muted">{translate(locale, "growthNoActionsIntro")}</p><Link className="action-link" href="/analytics">{translate(locale, "analytics")} ↗</Link></section>
         ) : (
           <div className="growth-recommendations">
