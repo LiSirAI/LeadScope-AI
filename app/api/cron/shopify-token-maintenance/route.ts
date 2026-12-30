@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getShopifyAccessToken } from "@/lib/shopify/access-token";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ function validBearer(request: NextRequest, secret: string) {
  * no recent orders or manual syncs.
  */
 export async function POST(request: NextRequest) {
-  const secret = process.env.LEADSCOPE_CRON_SECRET;
+  const secret = getRuntimeSecret("LEADSCOPE_CRON_SECRET");
   if (!secret || secret.length < 32 || !validBearer(request, secret)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
