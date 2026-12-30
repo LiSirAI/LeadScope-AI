@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,9 +16,8 @@ export async function GET() {
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
   );
   // Expose only a boolean readiness signal, never the secret or its value.
-  const maintenanceSecretConfigured = Boolean(
-    process.env.LEADSCOPE_CRON_SECRET && process.env.LEADSCOPE_CRON_SECRET.length >= 32
-  );
+  const maintenanceSecret = getRuntimeSecret("LEADSCOPE_CRON_SECRET");
+  const maintenanceSecretConfigured = Boolean(maintenanceSecret && maintenanceSecret.length >= 32);
 
   return NextResponse.json(
     {
