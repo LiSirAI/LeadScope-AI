@@ -60,3 +60,12 @@ test("Analytics empty states direct merchants to technical verification, not scr
   assert.match(source, /ask your technical team to verify tracking coverage across the site/);
   assert.doesNotMatch(source, /Install the website script|the tracking script is installed|ensure the tracker is installed/);
 });
+
+
+test("Marketing studio locks the brief while generating and keeps iOS downloads alive", async () => {
+  const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  assert.match(source, /aria-busy=\{loading\}/);
+  assert.match(source, /disabled=\{loading\} className=\{type === item/);
+  assert.match(source, /<fieldset className="growth-platform-picker" disabled=\{loading\}>/);
+  assert.match(source, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
+});
