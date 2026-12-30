@@ -13,12 +13,8 @@ export default async function AppNavigation({
   const navItems = [
     { href: "/", key: "dashboard" },
     { href: "/leads", key: "leads" },
-    { href: "/analytics", key: "analytics" },
-    { href: "/sources", key: "sources" },
     { href: "/growth", key: "growth" },
-    { href: "/privacy", key: "privacy" },
-    { href: "/team", key: "team" },
-    { href: "/billing", key: "billing" }
+    { href: "/analytics", key: "analytics" }
   ];
 
   return (
@@ -34,6 +30,13 @@ export default async function AppNavigation({
               {translate(locale, item.key)}
             </Link>
           ))}
+          <details className="app-nav-more">
+            <summary>{translate(locale, "settings")}</summary>
+            <div className="app-nav-menu">
+              <Link href="/team" aria-current={activePath === "/team" ? "page" : undefined}>{translate(locale, "team")}</Link>
+              <Link href="/privacy" aria-current={activePath === "/privacy" ? "page" : undefined}>{translate(locale, "privacy")}</Link>
+            </div>
+          </details>
         </nav>
         <div className="app-account">
           <span className="app-account-email" title={email}>{email}</span>

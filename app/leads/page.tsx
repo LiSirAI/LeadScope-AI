@@ -82,7 +82,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   return <main className="dashboard">
     <AppNavigation email={user.email ?? ""} activePath="/leads" />
     <section className="content">
-      <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><h1>{translate(locale,"leadsTitle")}</h1>
+      <p className="eyebrow">PHASE 5 · CUSTOMER RELATIONSHIP MANAGEMENT</p><div className="section-heading leads-page-heading"><h1>{translate(locale,"leadsTitle")}</h1><Link className="action-link" href="/sources">{translate(locale,"sourcesTitle")} →</Link></div>
       <p className="muted">Capture enquiries, organize follow-ups and track customer outcomes. Only real saved records are shown. Follow-up scores are transparent heuristics based on record completeness, status and recency, not AI predictions.</p>
       {params.error && <p className="notice error">{params.error}</p>}
       {params.created && <p className="notice success">Lead created.</p>}
