@@ -14,7 +14,7 @@ test("AI marketing API supports a practical traffic acquisition playbook", async
 test("Marketing studio exposes traffic planning and persists traffic drafts", async () => {
   const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
   assert.match(source, /traffic: string/);
-  assert.match(source, /"product", "seo", "traffic", "social", "email", "ads"/);
+  assert.match(source, /"product", "landing", "seo", "traffic", "social", "email", "ads"/);
   assert.match(source, /type === "social" \|\| type === "traffic"/);
 });
 
