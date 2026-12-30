@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { readLimitedBody } from "@/lib/read-limited-body";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.STRIPE_SECRET_KEY;
+  const secret = getRuntimeSecret("STRIPE_SECRET_KEY");
   if (!secret) return NextResponse.json({ error: "Stripe billing is not configured." }, { status: 503 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
