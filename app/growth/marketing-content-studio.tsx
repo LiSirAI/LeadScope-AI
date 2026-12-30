@@ -28,6 +28,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<SavedDraft[]>([]);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
   const [draftMessage, setDraftMessage] = useState("");
 
   const draftsKey = `leadscope:marketing-drafts:${workspaceId}`;
@@ -57,21 +58,30 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
 
   function saveDraft() {
     if (!result.trim()) return;
+    if (activeDraftId) {
+      const updated = savedDrafts.map((draft) => draft.id === activeDraftId
+        ? { ...draft, type, productName: productName.trim() || "Untitled", content: result }
+        : draft);
+      persistDrafts(updated);
+      return;
+    }
     const draft: SavedDraft = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, productName: productName.trim() || "Untitled", content: result, createdAt: generatedAt || new Date().toISOString() };
     persistDrafts([draft, ...savedDrafts].slice(0, 10));
+    setActiveDraftId(draft.id);
   }
 
   function openDraft(draft: SavedDraft) {
-    setType(draft.type); setProductName(draft.productName); setResult(draft.content); setGeneratedAt(draft.createdAt); setError("");
+    setActiveDraftId(draft.id); setType(draft.type); setProductName(draft.productName); setResult(draft.content); setGeneratedAt(draft.createdAt); setError("");
     setDraftMessage(language === "zh" ? "已载入草稿。" : language === "de" ? "Entwurf geladen." : "Draft loaded.");
   }
 
   function removeDraft(id: string) {
     persistDrafts(savedDrafts.filter((draft) => draft.id !== id));
+    if (activeDraftId === id) setActiveDraftId(null);
   }
 
   async function generate() {
-    setLoading(true); setError(""); setResult("");
+    setLoading(true); setError(""); setResult(""); setActiveDraftId(null);
     try {
       if (type === "social" && platforms.length === 0) throw new Error("Select at least one social platform.");
       const response = await fetch("/api/ai/marketing-content", {
@@ -132,7 +142,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
         {loading ? labels.generating : labels.generate}
       </button>
       {error && <p className="notice error" role="alert">{error}</p>}
-      {result ? <div className="growth-generated-output"><div className="section-heading"><div><strong>AI draft · Review before publishing</strong>{generatedAt && <p className="fineprint">Generated {new Date(generatedAt).toLocaleString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</p>}</div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" onClick={saveDraft}>{language === "zh" ? "保存草稿" : language === "de" ? "Entwurf speichern" : "Save draft"}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><pre>{result}</pre></div> : null}
+      {result ? <div className="growth-generated-output"><div className="section-heading"><div><strong>AI draft · Review before publishing</strong>{generatedAt && <p className="fineprint">Generated {new Date(generatedAt).toLocaleString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</p>}</div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" onClick={saveDraft}>{activeDraftId ? (language === "zh" ? "保存修改" : language === "de" ? "Änderungen speichern" : "Save changes") : (language === "zh" ? "保存草稿" : language === "de" ? "Entwurf speichern" : "Save draft")}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><textarea className="growth-draft-editor" aria-label={language === "zh" ? "编辑营销草稿" : language === "de" ? "Marketingentwurf bearbeiten" : "Edit marketing draft"} rows={18} value={result} onChange={(event) => setResult(event.target.value)} spellCheck /></div> : null}
       {draftMessage && <p className="fineprint" role="status">{draftMessage}</p>}
       <section className="growth-saved-drafts" aria-label={language === "zh" ? "已保存草稿" : language === "de" ? "Gespeicherte Entwürfe" : "Saved drafts"}>
         <div className="section-heading"><strong>{language === "zh" ? "已保存草稿" : language === "de" ? "Gespeicherte Entwürfe" : "Saved drafts"}</strong><span className="fineprint">{savedDrafts.length}/10 · {language === "zh" ? "仅保存在当前浏览器" : language === "de" ? "Nur in diesem Browser gespeichert" : "Stored in this browser only"}</span></div>
