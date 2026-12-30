@@ -16,3 +16,9 @@ test("Marketing studio exposes traffic planning and persists traffic drafts", as
   assert.match(source, /"product", "seo", "traffic", "social", "email", "ads"/);
   assert.match(source, /type === "social" \|\| type === "traffic"/);
 });
+
+test("Downloaded marketing drafts preserve Unicode product names", async () => {
+  const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  assert.match(source, /replace\(\/\[\^\\p\{L\}\\p\{N\}-\]\+\/gu/);
+  assert.doesNotMatch(source, /\\\\p\{L\}/);
+});
