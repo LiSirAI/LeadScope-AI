@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 25
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      LEADSCOPE_CRON_SECRET: ${{ secrets.LEADSCOPE_CRON_SECRET }}
       CLOUDFLARE_ACCOUNT_ID: 625baf572110bc3af82090164cb4bc1d
       NEXT_PUBLIC_SUPABASE_URL: https://iiqoiyoyzociltokosdw.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0oOKRRZ4zHZntHFSOwAmyg_Hdt88BIk
@@ -73,6 +74,18 @@ jobs:
               : `Worker secret check passed: ${feature}`);
           }
           NODE
+      - name: Bind Shopify token maintenance secret to production Worker
+        shell: bash
+        run: |
+          if [ -z "$LEADSCOPE_CRON_SECRET" ]; then
+            echo "::error::Missing GitHub Actions secret LEADSCOPE_CRON_SECRET."
+            exit 1
+          fi
+          if [ "${#LEADSCOPE_CRON_SECRET}" -lt 32 ]; then
+            echo "::error::LEADSCOPE_CRON_SECRET must be at least 32 characters."
+            exit 1
+          fi
+          printf '%s' "$LEADSCOPE_CRON_SECRET" | npx wrangler secret put LEADSCOPE_CRON_SECRET --name leadscope-ai
       - name: Build and deploy Cloudflare Worker
         run: npm run cf:deploy
       - name: Verify Worker health endpoint
