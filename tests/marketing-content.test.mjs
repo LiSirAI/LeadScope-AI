@@ -45,3 +45,10 @@ test("Marketing studio supports a landing page conversion blueprint", async () =
   assert.match(studio, /落地页转化/);
   assert.match(studio, /Landing page/);
 });
+
+test("Analytics AI availability reads Cloudflare Worker runtime secrets", async () => {
+  const source = await readFile(new URL("../app/analytics/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /import \{ getRuntimeSecret \} from "@\/lib\/cloudflare-env"/);
+  assert.match(source, /configured=\{Boolean\(getRuntimeSecret\("OPENAI_API_KEY"\) && getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)\)\}/);
+  assert.doesNotMatch(source, /process\.env\.(?:OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY)/);
+});
