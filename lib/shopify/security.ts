@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv } from "node:crypto";
-import { getRuntimeSecret } from "@/lib/cloudflare-env";
+import { getRuntimeSecret } from "../cloudflare-env.ts";
 
 export function safeEqual(a: string, b: string) {
   const left = Buffer.from(a);
