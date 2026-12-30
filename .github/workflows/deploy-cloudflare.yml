@@ -202,6 +202,11 @@ jobs:
           } else {
             console.log("Worker confirms SUPABASE_SERVICE_ROLE_KEY is present (value not exposed).");
           }
+          if (health.checks?.shopifyApiKeyConfigured !== true) {
+            console.error("::error::SHOPIFY_API_KEY is not available to the running Worker; Shopify OAuth cannot start.");
+            process.exit(1);
+          }
+          console.log("Worker confirms SHOPIFY_API_KEY is present (value not exposed).");
           for (const key of ["rateLimitSecretConfigured", "openAIKeyConfigured", "shopifyApiSecretConfigured", "shopifyTokenEncryptionKeyConfigured"]) {
             if (typeof health.checks?.[key] !== "boolean") {
               console.error("Health endpoint is missing safe configuration signal: " + key);
