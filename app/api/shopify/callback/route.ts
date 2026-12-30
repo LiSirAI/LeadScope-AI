@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { encryptShopifyToken, validShopDomain, verifyShopifyQuery, safeEqual } from "@/lib/shopify/security";
 import { getRuntimeSecret } from "@/lib/cloudflare-env";
+import { ensureShopifyWebhookSubscriptions } from "@/lib/shopify/webhooks";
 
 export const runtime = "nodejs";
 
@@ -169,10 +170,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify was authorized, but its encrypted connection could not be saved. Check server encryption and database configuration." }, { status: 500 });
   }
 
-  // App-specific webhook subscriptions are managed by Shopify from
-  // shopify.app.toml and deployed with `shopify app deploy`. Avoid per-shop
-  // GraphQL registration, which duplicates app-level subscriptions.
-  const webhookStatus = getRuntimeSecret("SHOPIFY_WEBHOOKS_CONFIGURED") === "true" ? "registered" : "pending";
+  // This app intentionally retains its existing OAuth installation flow.
+  // Non-compliance topics are therefore registered as shop-specific
+  // subscriptions through the Admin GraphQL API. Compliance topics remain
+  // configured in shopify.app.toml.
+  let webhookStatus: "registered" | "pending" = "pending";
+  try {
+    await ensureShopifyWebhookSubscriptions({
+      shopDomain: shop,
+      accessToken: tokenData.access_token,
+      apiVersion: getRuntimeSecret("SHOPIFY_API_VERSION") || "2026-10",
+      appUrl: siteUrl
+    });
+    webhookStatus = "registered";
+  } catch {
+    // The installation remains usable; scheduled maintenance retries webhook
+    // registration and the UI clearly reports the pending state.
+  }
 
   clearState();
   return NextResponse.redirect(new URL(`/sources?shopify=connected&webhooks=${webhookStatus}`, siteUrl));

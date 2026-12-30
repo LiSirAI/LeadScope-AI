@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getShopifyAccessToken } from "@/lib/shopify/access-token";
+import { ensureShopifyWebhookSubscriptions } from "@/lib/shopify/webhooks";
 import { getRuntimeSecret } from "@/lib/cloudflare-env";
 import { getShopifyTokenMaintenanceCutoffs } from "@/lib/shopify/token-maintenance";
 
@@ -10,24 +11,22 @@ export const dynamic = "force-dynamic";
 
 function validBearer(request: NextRequest, secret: string) {
   const header = request.headers.get("authorization") || "";
-  const supplied = header.match(/^Bearer\s+(.+)$/i)?.[1] || "";
+  const supplied = header.match(/^Bearer\\s+(.+)$/i)?.[1] || "";
   const left = Buffer.from(supplied);
   const right = Buffer.from(secret);
   return left.length === right.length && left.length > 0 && timingSafeEqual(left, right);
 }
 
 /**
- * Scheduled maintenance endpoint. Refreshes expiring access-token and refresh-token pairs before
- * Shopify's 90-day refresh-token lifetime ends, even for stores that have had
- * no recent orders or manual syncs.
+ * Scheduled maintenance refreshes expiring offline tokens and repairs missing
+ * shop-specific webhook subscriptions for active stores. Both operations are
+ * idempotent and process bounded batches.
  */
 export async function POST(request: NextRequest) {
   const secret = getRuntimeSecret("LEADSCOPE_CRON_SECRET");
   if (!secret || secret.length < 32 || !validBearer(request, secret)) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
-  // Auth-only smoke test: proves the production Worker accepts the configured
-  // bearer secret without touching Shopify installations or Supabase.
   if (new URL(request.url).searchParams.get("auth_check") === "1") {
     return NextResponse.json({ authorized: true }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -37,7 +36,7 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
   const cutoffs = getShopifyTokenMaintenanceCutoffs();
-  const { data: installations, error } = await admin.from("shopify_installations")
+  const { data: expiring, error: tokenQueryError } = await admin.from("shopify_installations")
     .select("id")
     .eq("status", "active")
     .not("encrypted_refresh_token", "is", null)
@@ -45,12 +44,9 @@ export async function POST(request: NextRequest) {
     .or(`access_token_expires_at.lte.${cutoffs.accessTokenBefore},refresh_token_expires_at.lte.${cutoffs.refreshTokenBefore}`)
     .order("access_token_expires_at", { ascending: true, nullsFirst: false })
     .limit(25);
+  if (tokenQueryError) return NextResponse.json({ error: "Shopify token maintenance could not load expiring installations." }, { status: 500 });
 
-  if (error) return NextResponse.json({ error: "Shopify token maintenance could not load installations." }, { status: 500 });
-
-  // Refresh a bounded batch concurrently. The workflow runs every 15 minutes,
-  // draining larger merchant sets steadily without a long request.
-  const results = await Promise.all((installations ?? []).map(async (installation) => {
+  const refreshResults = await Promise.all((expiring ?? []).map(async (installation) => {
     try {
       await getShopifyAccessToken(installation.id, { forceRefresh: true });
       return true;
@@ -58,11 +54,49 @@ export async function POST(request: NextRequest) {
       return false;
     }
   }));
-  const refreshed = results.filter(Boolean).length;
-  const failed = results.length - refreshed;
+
+  const { data: activeStores, error: storeQueryError } = await admin.from("shopify_installations")
+    .select("id,shop_domain,api_version")
+    .eq("status", "active")
+    .not("encrypted_refresh_token", "is", null)
+    .gt("refresh_token_expires_at", cutoffs.now)
+    .order("created_at", { ascending: true })
+    .limit(25);
+  if (storeQueryError) return NextResponse.json({ error: "Shopify webhook maintenance could not load active stores." }, { status: 500 });
+
+  const appUrl = getRuntimeSecret("NEXT_PUBLIC_SITE_URL");
+  if (!appUrl) return NextResponse.json({ error: "Shopify webhook endpoint URL is not configured." }, { status: 503 });
+
+  const webhookResults = await Promise.all((activeStores ?? []).map(async (store) => {
+    try {
+      const accessToken = await getShopifyAccessToken(store.id);
+      const result = await ensureShopifyWebhookSubscriptions({
+        shopDomain: store.shop_domain,
+        accessToken,
+        apiVersion: store.api_version || getRuntimeSecret("SHOPIFY_API_VERSION") || "2026-10",
+        appUrl
+      });
+      return { ok: true, registered: result.registered, alreadyPresent: result.alreadyPresent };
+    } catch {
+      return { ok: false, registered: 0, alreadyPresent: 0 };
+    }
+  }));
+
+  const refreshed = refreshResults.filter(Boolean).length;
+  const refreshFailed = refreshResults.length - refreshed;
+  const webhooksRegistered = webhookResults.reduce((sum, item) => sum + item.registered, 0);
+  const webhookFailed = webhookResults.filter((item) => !item.ok).length;
 
   return NextResponse.json(
-    { checked: installations?.length ?? 0, refreshed, failed },
-    { status: failed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
+    {
+      checked: expiring?.length ?? 0,
+      refreshed,
+      failed: refreshFailed,
+      webhookStoresChecked: activeStores?.length ?? 0,
+      webhooksRegistered,
+      webhooksAlreadyPresent: webhookResults.reduce((sum, item) => sum + item.alreadyPresent, 0),
+      webhookFailed
+    },
+    { status: refreshFailed || webhookFailed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
   );
 }

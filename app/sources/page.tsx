@@ -31,7 +31,6 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
   const params = await searchParams;
   const locale = await getLocale();
   const shopifyConfigured = Boolean(process.env.SHOPIFY_API_KEY && process.env.SHOPIFY_API_SECRET && process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY);
-  const shopifyWebhooksConfigured = process.env.SHOPIFY_WEBHOOKS_CONFIGURED === "true";
   const trackerBaseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://leadscope-ai.136515088.workers.dev").replace(/\/+$/, "");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -130,7 +129,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           <p className="notice success">Tracking {params.updated}.</p>
         )}
 
-        {params.shopify === "connected" && <p className="notice success">Shopify store connected. Webhook status: {shopifyWebhooksConfigured ? "marked configured by the operator; verify the deployed app version in Shopify Dev Dashboard" : "pending; deploy the app configuration and verify order, uninstall and privacy topics in Shopify Dev Dashboard"}.</p>}
+        {params.shopify === "connected" && <p className={params.webhooks === "registered" ? "notice success" : "notice"}>Shopify store connected. {params.webhooks === "registered" ? "Order, uninstall and app subscription webhook subscriptions are registered. Delivery still needs a real-event check." : "Webhook registration is pending. The scheduled maintenance job will retry automatically."}</p>}
         {params.shopify_billing === "active" && <p className="notice success">Shopify subscription is active.</p>}
         {params.shopify_billing === "not_active" && <p className="notice">Shopify did not activate the selected subscription.</p>}
         <section className="setup-card" id="shopify-connect">
