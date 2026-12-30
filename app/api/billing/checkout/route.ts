@@ -2,17 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { readLimitedBody } from "@/lib/read-limited-body";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
-const priceEnv: Record<string, string | undefined> = {
-  starter: process.env.STRIPE_PRICE_STARTER,
-  growth: process.env.STRIPE_PRICE_GROWTH,
-  scale: process.env.STRIPE_PRICE_SCALE
-};
-
 export async function POST(request: NextRequest) {
-  const secret = process.env.STRIPE_SECRET_KEY;
+  const secret = getRuntimeSecret("STRIPE_SECRET_KEY");
   if (!secret) return NextResponse.json({ error: "Stripe billing is not configured." }, { status: 503 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -44,7 +39,7 @@ export async function POST(request: NextRequest) {
   if (currentSubscription?.stripe_subscription_id && ["active","trialing","past_due"].includes(currentSubscription.status)) {
     return NextResponse.json({ error: "This workspace already has a subscription. Use Manage subscription in Billing to change or cancel it." }, { status: 409 });
   }
-  const price = priceEnv[plan];
+  const price = getRuntimeSecret(`STRIPE_PRICE_${plan.toUpperCase()}`);
   if (!price) return NextResponse.json({ error: `Stripe price for ${plan} is not configured.` }, { status: 503 });
 
   const base = (process.env.NEXT_PUBLIC_SITE_URL || request.nextUrl.origin).replace(/\/$/, "");
