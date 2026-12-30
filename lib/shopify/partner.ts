@@ -1,4 +1,5 @@
 import "server-only";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export type ActiveShopifyAppSubscription = {
   billingPeriod: string;
@@ -9,13 +10,16 @@ export type ActiveShopifyAppSubscription = {
   pendingUpdate?: { billingPeriod?: string; items?: Array<{ handle: string }> } | null;
 };
 
-const planHandles = {
-  starter: process.env.SHOPIFY_PLAN_HANDLE_STARTER || "starter",
-  growth: process.env.SHOPIFY_PLAN_HANDLE_GROWTH || "growth",
-  scale: process.env.SHOPIFY_PLAN_HANDLE_SCALE || "scale"
-};
+function getPlanHandles() {
+  return {
+    starter: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_STARTER") || "starter",
+    growth: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_GROWTH") || "growth",
+    scale: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_SCALE") || "scale"
+  };
+}
 
 export function mapShopifyPlan(items: ActiveShopifyAppSubscription["items"]): "free" | "starter" | "growth" | "scale" {
+  const planHandles = getPlanHandles();
   for (const [plan, handle] of Object.entries(planHandles) as Array<[keyof typeof planHandles, string]>) {
     if (items.some((item) => item.handle === handle)) return plan;
   }
@@ -23,15 +27,15 @@ export function mapShopifyPlan(items: ActiveShopifyAppSubscription["items"]): "f
 }
 
 export function shopifyPlanHandle(items: ActiveShopifyAppSubscription["items"]): string | null {
-  const handles = Object.values(planHandles);
+  const handles = Object.values(getPlanHandles());
   return items.find((item) => handles.includes(item.handle))?.handle || items[0]?.handle || null;
 }
 
 export async function fetchShopifyAppPricingSubscription(shopId: string): Promise<ActiveShopifyAppSubscription | null> {
-  const partnerId = process.env.SHOPIFY_PARTNER_ID || "";
-  const token = process.env.SHOPIFY_PARTNER_API_TOKEN || "";
-  const appId = process.env.SHOPIFY_APP_GID || "";
-  const version = process.env.SHOPIFY_PARTNER_API_VERSION || "2026-10";
+  const partnerId = getRuntimeSecret("SHOPIFY_PARTNER_ID") || "";
+  const token = getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN") || "";
+  const appId = getRuntimeSecret("SHOPIFY_APP_GID") || "";
+  const version = getRuntimeSecret("SHOPIFY_PARTNER_API_VERSION") || "2026-10";
   if (!/^\d+$/.test(partnerId) || !token || !/^gid:\/\/shopify\/App\//.test(appId) || !/^gid:\/\/shopify\/Shop\//.test(shopId)) {
     throw new Error("Shopify Partner API credentials are not configured.");
   }
