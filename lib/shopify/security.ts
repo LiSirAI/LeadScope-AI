@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv } from "node:crypto";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export function safeEqual(a: string, b: string) {
   const left = Buffer.from(a);
@@ -26,7 +27,7 @@ export function verifyShopifyQuery(params: URLSearchParams, secret: string) {
 }
 
 export function encryptShopifyToken(token: string) {
-  const raw = process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY;
+  const raw = getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY");
   if (!raw) throw new Error("SHOPIFY_TOKEN_ENCRYPTION_KEY is not configured.");
   const key = Buffer.from(raw, "base64");
   if (key.length !== 32) throw new Error("SHOPIFY_TOKEN_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
@@ -38,7 +39,7 @@ export function encryptShopifyToken(token: string) {
 }
 
 export function decryptShopifyToken(value: string) {
-  const raw = process.env.SHOPIFY_TOKEN_ENCRYPTION_KEY;
+  const raw = getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY");
   if (!raw) throw new Error("SHOPIFY_TOKEN_ENCRYPTION_KEY is not configured.");
   const key = Buffer.from(raw, "base64");
   if (key.length !== 32) throw new Error("SHOPIFY_TOKEN_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
