@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 
 type Tenant = { id: string; name: string };
@@ -41,7 +41,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const plan = limits[subscription.plan_key] ? subscription.plan_key : "free";
   const shopifyPlanLimits: Record<string,number> = { free: 0, starter: 1000, growth: 10000, scale: 100000 };
   const activeShopifyPlanLimit = Math.max(0, ...((shopifyBillingRows ?? []).filter((row) => row.status === "active").map((row) => shopifyPlanLimits[row.plan_key] ?? 0)));
-  return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div><div className="user-area"><Link href="/">{translate(locale,"dashboard")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link><Link href="/leads">{translate(locale,"leads")}</Link><Link href="/sources">{translate(locale,"sources")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link><Link href="/team">{translate(locale,"team")}</Link><span>{user.email}</span><form action={signOut}><button className="ghost-button">{translate(locale,"signOut")}</button></form></div></header>
+  return <main className="dashboard"><AppNavigation email={user.email ?? ""} activePath="/billing" />
     <section className="content"><p className="eyebrow">COMMERCIAL PLAN</p><h1>{translate(locale,"billingTitle")}</h1><p className="muted">Plan limits are enforced server-side for metered features. Paid subscriptions are not enabled yet.</p>
       <div className="setup-card"><div className="section-heading"><div><h2>{tenants.find(t => t.id === tenantId)?.name}</h2><p className="muted">Current plan: <strong>{plan.toUpperCase()}</strong></p></div><span className="status-pill">{subscription.status}</span></div>
         {subscription.current_period_end && <p className="fineprint">Current period ends {new Date(subscription.current_period_end).toLocaleDateString()} {subscription.cancel_at_period_end ? "· cancellation scheduled" : ""}</p>}
