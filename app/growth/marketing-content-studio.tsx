@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type SavedDraft = { id: string; type: "product" | "seo" | "traffic" | "social" | "email" | "ads"; productName: string; content: string; createdAt: string };
+type SavedDraft = { id: string; type: "product" | "seo" | "traffic" | "social" | "email" | "ads"; productName: string; content: string; createdAt: string; audience?: string; features?: string; offer?: string; tone?: string; platforms?: string[] };
 
 type Labels = {
   title: string; intro: string; product: string; seo: string; traffic: string; social: string; email: string; ads: string;
@@ -62,17 +62,17 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     if (!result.trim()) return;
     if (activeDraftId) {
       const updated = savedDrafts.map((draft) => draft.id === activeDraftId
-        ? { ...draft, type, productName: productName.trim() || "Untitled", content: result }
+        ? { ...draft, type, productName: productName.trim() || "Untitled", content: result, audience, features, offer, tone, platforms }
         : draft);
       if (persistDrafts(updated)) setActiveDraftId(activeDraftId);
       return;
     }
-    const draft: SavedDraft = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, productName: productName.trim() || "Untitled", content: result, createdAt: generatedAt || new Date().toISOString() };
+    const draft: SavedDraft = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, productName: productName.trim() || "Untitled", content: result, createdAt: generatedAt || new Date().toISOString(), audience, features, offer, tone, platforms };
     if (persistDrafts([draft, ...savedDrafts].slice(0, 10))) setActiveDraftId(draft.id);
   }
 
   function openDraft(draft: SavedDraft) {
-    setActiveDraftId(draft.id); setType(draft.type); setProductName(draft.productName); setResult(draft.content); setGeneratedAt(draft.createdAt); setError("");
+    setActiveDraftId(draft.id); setType(draft.type); setProductName(draft.productName); setAudience(draft.audience || ""); setFeatures(draft.features || ""); setOffer(draft.offer || ""); setTone(draft.tone || "Clear, helpful and persuasive"); setPlatforms(Array.isArray(draft.platforms) ? draft.platforms.filter((item) => ["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"].includes(item)) : ["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"]); setResult(draft.content); setGeneratedAt(draft.createdAt); setError("");
     setDraftMessage(language === "zh" ? "已载入草稿。" : language === "de" ? "Entwurf geladen." : "Draft loaded.");
   }
 
