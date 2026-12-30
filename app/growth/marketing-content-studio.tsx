@@ -108,7 +108,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
 
   function downloadResult() {
     if (!result) return;
-    const safeName = productName.trim().replace(/[^\\p{L}\\p{N}-]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "marketing-content";
+    const safeName = productName.trim().replace(/[^\p{L}\p{N}-]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "marketing-content";
     const blob = new Blob([result], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
