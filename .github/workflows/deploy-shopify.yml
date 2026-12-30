@@ -32,8 +32,13 @@ jobs:
           fi
           echo "Shopify service account token is present (value hidden)."
 
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - name: Download repository source (SHA-256 repository compatible)
+        shell: bash
+        run: |
+          curl -fL --retry 3 --retry-delay 2 \\
+            "https://api.github.com/repos/LiSirAI/LeadScope-AI/tarball/$GITHUB_SHA" \\
+            -o /tmp/leadscope-source.tar.gz
+          tar -xzf /tmp/leadscope-source.tar.gz --strip-components=1
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -54,5 +59,4 @@ jobs:
         env:
           SHOPIFY_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SHOPIFY_SERVICE_ACCOUNT_TOKEN }}
           SHOPIFY_FLAG_NO_ANALYTICS: "1"
-          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
-        run: shopify app deploy --allow-updates --no-release --source-control-url "$COMMIT_URL"
+        run: shopify app deploy --allow-updates --no-release
