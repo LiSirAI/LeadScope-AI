@@ -117,28 +117,28 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    // Safari on iOS may cancel a download if its object URL is revoked immediately.\n    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return (
-    <section className="analytics-panel growth-content-studio">
+    <section className="analytics-panel growth-content-studio" aria-busy={loading}>
       <div className="section-heading"><div><h2>{labels.title}</h2><p className="muted">{labels.intro}</p></div></div>
       <div className="growth-studio-types" role="group" aria-label="Content type">
         {(["product", "landing", "seo", "traffic", "social", "email", "ads"] as const).map((item) => (
-          <button type="button" key={item} className={type === item ? "primary" : "ghost-button"} onClick={() => setType(item)}>
+          <button type="button" key={item} disabled={loading} className={type === item ? "primary" : "ghost-button"} onClick={() => setType(item)}>
             {item === "landing" ? (language === "zh" ? "落地页转化" : language === "de" ? "Landingpage" : "Landing page") : labels[item]}
           </button>
         ))}
       </div>
       <div className="growth-studio-form">
-        <label>{labels.productName}<input value={productName} onChange={(event) => setProductName(event.target.value)} maxLength={120} required /></label>
-        <label>{labels.audience}<input value={audience} onChange={(event) => setAudience(event.target.value)} maxLength={240} /></label>
-        <label>{labels.features}<textarea value={features} onChange={(event) => setFeatures(event.target.value)} maxLength={1200} rows={4} placeholder={labels.placeholder} /></label>
-        <label>{labels.offer}<input value={offer} onChange={(event) => setOffer(event.target.value)} maxLength={300} /></label>
-        <label>{labels.tone}<input value={tone} onChange={(event) => setTone(event.target.value)} maxLength={80} /></label>
-        {(type === "social" || type === "traffic") && <fieldset className="growth-platform-picker"><legend>{labels.platforms}</legend>{["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"].map((platform) => <label key={platform}><input type="checkbox" checked={platforms.includes(platform)} onChange={(event) => setPlatforms((current) => event.target.checked ? [...current, platform] : current.filter((item) => item !== platform))} /> {platform}</label>)}</fieldset>}
+        <label>{labels.productName}<input disabled={loading} value={productName} onChange={(event) => setProductName(event.target.value)} maxLength={120} required /></label>
+        <label>{labels.audience}<input disabled={loading} value={audience} onChange={(event) => setAudience(event.target.value)} maxLength={240} /></label>
+        <label>{labels.features}<textarea disabled={loading} value={features} onChange={(event) => setFeatures(event.target.value)} maxLength={1200} rows={4} placeholder={labels.placeholder} /></label>
+        <label>{labels.offer}<input disabled={loading} value={offer} onChange={(event) => setOffer(event.target.value)} maxLength={300} /></label>
+        <label>{labels.tone}<input disabled={loading} value={tone} onChange={(event) => setTone(event.target.value)} maxLength={80} /></label>
+        {(type === "social" || type === "traffic") && <fieldset className="growth-platform-picker" disabled={loading}><legend>{labels.platforms}</legend>{["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"].map((platform) => <label key={platform}><input type="checkbox" checked={platforms.includes(platform)} onChange={(event) => setPlatforms((current) => event.target.checked ? [...current, platform] : current.filter((item) => item !== platform))} /> {platform}</label>)}</fieldset>}
       </div>
-      <button type="button" className="primary" disabled={loading || productName.trim().length < 2} onClick={generate}>
+      <button type="button" className="primary" aria-live="polite" disabled={loading || productName.trim().length < 2} onClick={generate}>
         {loading ? labels.generating : labels.generate}
       </button>
       {error && <p className="notice error" role="alert">{error}</p>}
