@@ -43,7 +43,6 @@ export async function GET(request: NextRequest) {
   const clientId = requiredConfig.SHOPIFY_API_KEY!;
   // Use the active app origin when NEXT_PUBLIC_SITE_URL is not explicitly set.
   const siteUrl = (getRuntimeSecret("NEXT_PUBLIC_SITE_URL") || request.nextUrl.origin).replace(/\/+$/, "");
-  const secret = requiredConfig.SHOPIFY_API_SECRET!;
 
   const state = createOAuthState();
   const callback = siteUrl.replace(/\/$/, "") + "/api/shopify/callback";
