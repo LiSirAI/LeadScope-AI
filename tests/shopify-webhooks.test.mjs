@@ -34,6 +34,16 @@ test("Protected-data webhook gaps are reported as partial maintenance, not a tok
 });
 
 
+test("Public lead capture reads server secrets from Cloudflare runtime bindings", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/leads/route.ts", import.meta.url), "utf8");
+  assert.match(source, /import \{ getRuntimeSecret \} from "@\/lib\/cloudflare-env"/);
+  assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.match(source, /getRuntimeSecret\("TURNSTILE_SECRET_KEY"\)/);
+  assert.match(source, /getRuntimeSecret\("LEADSCOPE_RATE_LIMIT_SECRET"\)/);
+  assert.doesNotMatch(source, /process\.env\.(?:SUPABASE_SERVICE_ROLE_KEY|TURNSTILE_SECRET_KEY|LEADSCOPE_RATE_LIMIT_SECRET)/);
+});
+
 test("Shopify order sync reads the Supabase service key from Cloudflare runtime bindings", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
