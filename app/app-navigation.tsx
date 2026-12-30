@@ -14,7 +14,8 @@ export default async function AppNavigation({
     { href: "/", key: "dashboard" },
     { href: "/leads", key: "leads" },
     { href: "/growth", key: "growth" },
-    { href: "/analytics", key: "analytics" }
+    { href: "/analytics", key: "analytics" },
+    { href: "/sources", key: "sources" }
   ];
 
   return (
