@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createWorkspace, signOut } from "@/app/actions";
+import { createWorkspace } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 
 type Membership = {
@@ -62,24 +63,7 @@ export default async function Home({ searchParams }: HomeProps) {
 
   return (
     <main className="dashboard">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">⌘</span>
-          <strong>
-            LeadScope <i>AI</i>
-          </strong>
-        </div>
-
-        <div className="user-area">
-          <Link href="/growth">{translate(locale,"growth")}</Link><Link href="/analytics">{translate(locale,"analytics")}</Link>
-          <Link href="/leads">{translate(locale,"leads")}</Link><Link href="/privacy">{translate(locale,"privacy")}</Link>
-          <Link href="/sources">{translate(locale,"sources")}</Link><Link href="/team">{translate(locale,"team")}</Link><Link href="/billing">{translate(locale,"billing")}</Link>
-          <span>{user.email}</span>
-          <form action={signOut}>
-            <button className="ghost-button">{translate(locale,"signOut")}</button>
-          </form>
-        </div>
-      </header>
+      <AppNavigation email={user.email ?? ""} activePath="/" />
 
       <section className="content">
         <p className="eyebrow">LEADSCOPE AI · {translate(locale,"dashboard")}</p>
