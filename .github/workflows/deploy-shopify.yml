@@ -1,0 +1,57 @@
+name: Deploy LeadScope AI configuration to Shopify
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/deploy-shopify.yml"
+      - "shopify.app.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shopify-app-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate Shopify service account token
+        shell: bash
+        env:
+          SHOPIFY_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SHOPIFY_SERVICE_ACCOUNT_TOKEN }}
+        run: |
+          if [ -z "$SHOPIFY_SERVICE_ACCOUNT_TOKEN" ]; then
+            echo "::error::Missing GitHub Actions secret SHOPIFY_SERVICE_ACCOUNT_TOKEN."
+            exit 1
+          fi
+          echo "Shopify service account token is present (value hidden)."
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Shopify CLI
+        run: npm install --global @shopify/cli@latest
+
+      - name: Validate app configuration
+        run: |
+          test -f shopify.app.toml
+          grep -q 'client_id = "9a5b92c766d9e592e6654389f3267c52"' shopify.app.toml
+          grep -q 'api_version = "2026-10"' shopify.app.toml
+          echo "Expected LeadScope AI app config and webhook API version found."
+
+      - name: Create Shopify app version without releasing
+        env:
+          SHOPIFY_SERVICE_ACCOUNT_TOKEN: ${{ secrets.SHOPIFY_SERVICE_ACCOUNT_TOKEN }}
+          SHOPIFY_FLAG_NO_ANALYTICS: "1"
+          COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        run: shopify app deploy --allow-updates --no-release --source-control-url "$COMMIT_URL"
