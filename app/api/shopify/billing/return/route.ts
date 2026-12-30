@@ -3,13 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchShopifyAppPricingSubscription, mapShopifyPlan, shopifyPlanHandle } from "@/lib/shopify/partner";
 import { validShopDomain } from "@/lib/shopify/security";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const shop = (request.nextUrl.searchParams.get("shop") || "").toLowerCase();
   if (!validShopDomain(shop)) return NextResponse.redirect(new URL("/sources?error=Invalid%20Shopify%20welcome%20link", request.url));
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.redirect(new URL("/sources?error=Shopify%20billing%20storage%20unavailable", request.url));
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.redirect(new URL("/sources?error=Shopify%20billing%20storage%20unavailable", request.url));
   const admin = createAdminClient();
   const { data: installation } = await admin.from("shopify_installations")
     .select("tenant_id,shopify_shop_gid").eq("shop_domain", shop).eq("status", "active").maybeSingle();
