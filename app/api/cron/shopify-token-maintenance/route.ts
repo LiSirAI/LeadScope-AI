@@ -17,7 +17,7 @@ function validBearer(request: NextRequest, secret: string) {
 }
 
 /**
- * Daily maintenance endpoint. Refreshes expiring offline-token pairs before
+ * Scheduled maintenance endpoint. Refreshes expiring access-token and refresh-token pairs before
  * Shopify's 90-day refresh-token lifetime ends, even for stores that have had
  * no recent orders or manual syncs.
  */

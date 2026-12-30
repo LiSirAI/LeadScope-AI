@@ -13,7 +13,6 @@ type TokenRow = {
 };
 
 const REFRESH_EARLY_MS = 5 * 60 * 1000;
-const REFRESH_TOKEN_EARLY_MS = 14 * 24 * 60 * 60 * 1000;
 const REFRESH_LOCK_MS = 45 * 1000;
 
 async function readInstallation(admin: ReturnType<typeof createAdminClient>, id: string) {
@@ -27,11 +26,6 @@ async function readInstallation(admin: ReturnType<typeof createAdminClient>, id:
 function isFresh(row: TokenRow) {
   return Boolean(row.access_token_expires_at &&
     new Date(row.access_token_expires_at).getTime() > Date.now() + REFRESH_EARLY_MS);
-}
-
-function refreshTokenHasHealthyLifetime(row: TokenRow) {
-  return Boolean(row.refresh_token_expires_at &&
-    new Date(row.refresh_token_expires_at).getTime() > Date.now() + REFRESH_TOKEN_EARLY_MS);
 }
 
 /**
