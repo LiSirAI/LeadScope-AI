@@ -46,13 +46,15 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     }
   }, [draftsKey, language]);
 
-  function persistDrafts(next: SavedDraft[]) {
-    setSavedDrafts(next);
+  function persistDrafts(next: SavedDraft[]): boolean {
     try {
       window.localStorage.setItem(draftsKey, JSON.stringify(next));
+      setSavedDrafts(next);
       setDraftMessage(language === "zh" ? "草稿已保存在当前设备。" : language === "de" ? "Entwurf auf diesem Gerät gespeichert." : "Draft saved on this device.");
+      return true;
     } catch {
-      setDraftMessage(language === "zh" ? "保存失败：请检查浏览器存储空间或隐私设置。" : language === "de" ? "Speichern fehlgeschlagen: Browser-Speicher oder Datenschutzeinstellungen prüfen." : "Save failed. Check browser storage or privacy settings.");
+      setDraftMessage(language === "zh" ? "保存失败：本机草稿未更改。请检查浏览器存储空间或隐私设置。" : language === "de" ? "Speichern fehlgeschlagen: Der lokale Entwurf blieb unverändert. Browser-Speicher oder Datenschutzeinstellungen prüfen." : "Save failed: your local drafts were left unchanged. Check browser storage or privacy settings.");
+      return false;
     }
   }
 
@@ -62,12 +64,11 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
       const updated = savedDrafts.map((draft) => draft.id === activeDraftId
         ? { ...draft, type, productName: productName.trim() || "Untitled", content: result }
         : draft);
-      persistDrafts(updated);
+      if (persistDrafts(updated)) setActiveDraftId(activeDraftId);
       return;
     }
     const draft: SavedDraft = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, productName: productName.trim() || "Untitled", content: result, createdAt: generatedAt || new Date().toISOString() };
-    persistDrafts([draft, ...savedDrafts].slice(0, 10));
-    setActiveDraftId(draft.id);
+    if (persistDrafts([draft, ...savedDrafts].slice(0, 10))) setActiveDraftId(draft.id);
   }
 
   function openDraft(draft: SavedDraft) {
@@ -76,8 +77,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   }
 
   function removeDraft(id: string) {
-    persistDrafts(savedDrafts.filter((draft) => draft.id !== id));
-    if (activeDraftId === id) setActiveDraftId(null);
+    if (persistDrafts(savedDrafts.filter((draft) => draft.id !== id)) && activeDraftId === id) setActiveDraftId(null);
   }
 
   async function generate() {
