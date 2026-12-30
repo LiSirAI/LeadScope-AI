@@ -14,7 +14,7 @@ type LeadAttributionRow = { session_id: string | null; store_id: string; status:
 type OrderRow = { total_amount: number; currency: string; financial_status: string | null };
 type Recommendation = { priority: "high" | "medium"; title: string; evidence: string; action: string; href: string; linkLabel: string };
 
-type GrowthProps = { searchParams: Promise<{ campaign_created?: string; error?: string }> };
+type GrowthProps = { searchParams: Promise<{ campaign_created?: string; error?: string; workspace?: string }> };
 
 export default async function GrowthPage({ searchParams }: GrowthProps) {
   const params = await searchParams;
@@ -31,7 +31,8 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   const tenants = (tenantResult.data ?? []) as Tenant[];
   if (!tenants.length) redirect("/");
 
-  const tenantId = tenants[0].id;
+  const selectedTenant = tenants.find((tenant) => tenant.id === params.workspace) ?? tenants[0];
+  const tenantId = selectedTenant.id;
   const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
   const [sessionCount, leadCount, orderCount, storeResult, sessionRows, orderRows, leadAttributionRows] = await Promise.all([
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).gte("started_at", since),
@@ -150,6 +151,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
         <p className="eyebrow">LEADSCOPE AI · GROWTH CENTER</p>
         <h1>{translate(locale, "growthTitle")}</h1>
         <p className="muted">{translate(locale, "growthIntro")}</p>
+        {tenants.length > 1 && <form method="get" className="workspace-filter"><label htmlFor="growth-workspace">{translate(locale, "workspace")}</label><select id="growth-workspace" name="workspace" defaultValue={tenantId} onChange={(event) => event.currentTarget.form?.requestSubmit()}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></form>}
         {dataError && <p className="notice error">{dataError.message}</p>}
         {params.campaign_created && <p className="notice success">{translate(locale, "campaignCreated")}</p>}
         {params.error && <p className="notice error">{params.error}</p>}
