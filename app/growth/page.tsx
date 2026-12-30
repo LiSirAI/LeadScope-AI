@@ -162,7 +162,6 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
     href: "/leads", linkLabel: translate(locale, "leads")
   });
 
-  const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error ?? shopifyLookupError;
 
   }
   return (
