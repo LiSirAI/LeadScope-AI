@@ -47,6 +47,20 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     catch { setError("Clipboard access is unavailable in this browser."); }
   }
 
+  function downloadResult() {
+    if (!result) return;
+    const safeName = productName.trim().replace(/[^\\p{L}\\p{N}-]+/gu, "-").replace(/^-|-$/g, "").slice(0, 60) || "marketing-content";
+    const blob = new Blob([result], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${safeName}-${type}.md`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <section className="analytics-panel growth-content-studio">
       <div className="section-heading"><div><h2>{labels.title}</h2><p className="muted">{labels.intro}</p></div></div>
@@ -68,7 +82,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
         {loading ? labels.generating : labels.generate}
       </button>
       {error && <p className="notice error" role="alert">{error}</p>}
-      {result ? <div className="growth-generated-output"><div className="section-heading"><strong>AI draft · Review before publishing</strong><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button></div><pre>{result}</pre></div> : null}
+      {result ? <div className="growth-generated-output"><div className="section-heading"><strong>AI draft · Review before publishing</strong><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><pre>{result}</pre></div> : null}
       <p className="fineprint">{labels.config}</p>
     </section>
   );
