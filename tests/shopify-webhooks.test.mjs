@@ -61,3 +61,23 @@ test("Sources page reads server secrets from Cloudflare runtime bindings", async
   assert.doesNotMatch(source, /SourceSetupTools|Customer enquiry form integration|Show tracking script|Show accept code|Show reject code/);
   assert.doesNotMatch(source, /process\.env\.(?:SHOPIFY_API_KEY|SHOPIFY_API_SECRET|SHOPIFY_TOKEN_ENCRYPTION_KEY|SUPABASE_SERVICE_ROLE_KEY|LEADSCOPE_RATE_LIMIT_SECRET)/);
 });
+test("Website tracking reads privileged and rate-limit secrets from Cloudflare runtime bindings", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/track/route.ts", import.meta.url), "utf8");
+  assert.match(source, /getRuntimeSecret/);
+  assert.match(source, /getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)/);
+  assert.match(source, /getRuntimeSecret\("LEADSCOPE_RATE_LIMIT_SECRET"\)/);
+  assert.doesNotMatch(source, /process\.env\.(?:SUPABASE_SERVICE_ROLE_KEY|LEADSCOPE_RATE_LIMIT_SECRET)/);
+});
+
+test("Stripe billing routes read secret bindings at request time", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const webhook = await readFile(new URL("../app/api/billing/webhook/route.ts", import.meta.url), "utf8");
+  const checkout = await readFile(new URL("../app/api/billing/checkout/route.ts", import.meta.url), "utf8");
+  const portal = await readFile(new URL("../app/api/billing/portal/route.ts", import.meta.url), "utf8");
+  for (const source of [webhook, checkout, portal]) {
+    assert.match(source, /getRuntimeSecret/);
+    assert.doesNotMatch(source, /process\.env\.(?:STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET)/);
+  }
+  assert.match(checkout, /getRuntimeSecret/);
+});
