@@ -102,8 +102,9 @@ export async function POST(request: NextRequest) {
       webhooksRegistered,
       webhooksAlreadyPresent: webhookResults.reduce((sum, item) => sum + item.alreadyPresent, 0),
       webhookFailed,
+      webhookStatus: webhookFailed ? "partial" : "ok",
       webhookErrors: webhookResults.flatMap((item, index) => item.ok ? [] : item.errors.map((failure) => ({ shopDomain: activeStores?.[index]?.shop_domain, ...failure })))
     },
-    { status: refreshFailed || webhookFailed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
+    { status: refreshFailed ? 500 : 200, headers: { "Cache-Control": "no-store" } }
   );
 }

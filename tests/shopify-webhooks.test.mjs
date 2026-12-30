@@ -24,3 +24,11 @@ test("Webhook order payload allowlist excludes customer personal data", async ()
   assert.match(source, /includeFields:\s*\["id",\s*"name",\s*"created_at",\s*"updated_at",\s*"financial_status",\s*"total_price",\s*"currency"\]/);
   assert.doesNotMatch(source, /includeFields:[^\]]*(?:email|phone|first_name|last_name|shipping_address|billing_address)/i);
 });
+
+
+test("Protected-data webhook gaps are reported as partial maintenance, not a token-maintenance HTTP failure", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/cron/shopify-token-maintenance/route.ts", import.meta.url), "utf8");
+  assert.match(source, /webhookStatus:\s*webhookFailed\s*\?\s*"partial"\s*:\s*"ok"/);
+  assert.match(source, /status:\s*refreshFailed\s*\?\s*500\s*:\s*200/);
+});
