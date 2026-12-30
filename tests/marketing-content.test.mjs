@@ -23,3 +23,14 @@ test("Downloaded marketing drafts preserve Unicode product names", async () => {
   assert.match(source, /replace\(\/\[\^\\p\{L\}\\p\{N\}-\]\+\/gu/);
   assert.doesNotMatch(source, /\\\\p\{L\}/);
 });
+
+test("Saved marketing drafts preserve and restore the complete creative brief", async () => {
+  const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  assert.match(source, /audience\?: string; features\?: string; offer\?: string; tone\?: string; platforms\?: string\[\]/);
+  assert.match(source, /content: result, audience, features, offer, tone, platforms/);
+  assert.match(source, /setAudience\(draft\.audience \|\| ""\)/);
+  assert.match(source, /setFeatures\(draft\.features \|\| ""\)/);
+  assert.match(source, /setOffer\(draft\.offer \|\| ""\)/);
+  assert.match(source, /setTone\(draft\.tone \|\| "Clear, helpful and persuasive"\)/);
+  assert.match(source, /setPlatforms\(Array\.isArray\(draft\.platforms\)/);
+});
