@@ -1,8 +1,8 @@
 import Link from "next/link";
+import AppNavigation from "@/app/app-navigation";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { signOut } from "@/app/actions";
 import { getLocale, translate } from "@/lib/i18n";
 import CampaignBuilder from "./campaign-builder";
 import MarketingContentStudio from "./marketing-content-studio";
@@ -144,15 +144,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   const dataError = membershipError ?? tenantResult.error ?? sessionCount.error ?? leadCount.error ?? orderCount.error ?? storeResult.error ?? sessionRows.error ?? orderRows.error ?? leadAttributionRows.error ?? shopifyLookupError;
   return (
     <main className="dashboard">
-      <header className="topbar">
-        <div className="brand"><span className="brand-mark">⌘</span><strong>LeadScope <i>AI</i></strong></div>
-        <nav className="user-area">
-          <Link href="/">{translate(locale, "dashboard")}</Link><Link href="/analytics">{translate(locale, "analytics")}</Link>
-          <Link href="/growth">{translate(locale, "growth")}</Link><Link href="/leads">{translate(locale, "leads")}</Link>
-          <Link href="/sources">{translate(locale, "sources")}</Link>
-          <form action={signOut}><button className="ghost-button">{translate(locale, "signOut")}</button></form>
-        </nav>
-      </header>
+      <AppNavigation email={user.email ?? ""} activePath="/growth" />
       <section className="content">
         <p className="eyebrow">LEADSCOPE AI · GROWTH CENTER</p>
         <h1>{translate(locale, "growthTitle")}</h1>
