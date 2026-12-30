@@ -213,7 +213,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   if (sessionTotal === 0) {
     performanceSignals.push({
       title: "Tracking data not available yet",
-      detail: "No sessions have been recorded. Install the website script, connect your consent banner, and enable tracking only after consent is configured.",
+      detail: "No sessions have been recorded. Ask your technical team to verify the website integration, visitor-consent flow, and workspace tracking settings.",
       tone: "attention"
     });
   } else {
@@ -246,7 +246,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     if (averageActiveSeconds > 0 && averageActiveSeconds < 10 && sessions.length >= 5) {
       performanceSignals.push({
         title: "Short average active time",
-        detail: `Average active time is ${averageActiveSeconds} seconds across the available 14-day session sample. Check landing-page relevance and ensure the tracker is installed on all pages.`,
+        detail: `Average active time is ${averageActiveSeconds} seconds across the available 14-day session sample. Check landing-page relevance and ask your technical team to verify tracking coverage across the site.`,
         tone: "neutral"
       });
     }
@@ -307,7 +307,7 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
         </div>
         <section className="analytics-panel">
           <div className="section-heading"><h2>{translate(locale,"recentActivity")}</h2><span className="count-pill">{recentEvents.length} latest</span></div>
-          {recentEvents.length === 0 ? <div className="empty-state"><h3>No activity recorded yet</h3><p className="muted">This will populate after a website is registered, the tracking script is installed, visitor consent is connected and tracking is enabled.</p><Link className="action-link" href="/sources">Configure website tracking ↗</Link></div> : <div className="activity-list">{recentEvents.map((event) => <article className="activity-row" key={event.id}><span className="activity-type">{event.event_type.replaceAll("_", " ")}</span><span className="activity-path">{event.page_path ?? "—"}</span><time>{formatDate(event.occurred_at)}</time></article>)}</div>}
+          {recentEvents.length === 0 ? <div className="empty-state"><h3>No activity recorded yet</h3><p className="muted">This will populate after your technical team verifies the website integration, visitor-consent flow, and workspace tracking settings.</p><Link className="action-link" href="/sources">Configure website tracking ↗</Link></div> : <div className="activity-list">{recentEvents.map((event) => <article className="activity-row" key={event.id}><span className="activity-type">{event.event_type.replaceAll("_", " ")}</span><span className="activity-path">{event.page_path ?? "—"}</span><time>{formatDate(event.occurred_at)}</time></article>)}</div>}
         </section>
         <section className="analytics-panel"><div className="section-heading"><h2>{translate(locale,"connectedWebsites")}</h2><span className="count-pill">{stores.length}</span></div>{stores.length === 0 ? <p className="muted">No websites registered in this workspace.</p> : <div className="activity-list">{stores.map((store) => <article className="activity-row" key={store.id}><strong>{store.name}</strong><span className="activity-path">{store.domain ?? "Domain not set"}</span></article>)}</div>}</section>
       </section>
