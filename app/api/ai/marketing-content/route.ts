@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const TYPES = ["product", "seo", "traffic", "social", "email", "ads"] as const;
+const TYPES = ["product", "landing", "seo", "traffic", "social", "email", "ads"] as const;
 type ContentType = typeof TYPES[number];
 
 export async function POST(request: NextRequest) {
@@ -103,6 +103,7 @@ export async function POST(request: NextRequest) {
   const languageName = language === "de" ? "German" : language === "zh" ? "Simplified Chinese" : "English";
   const format = {
     product: "Write a conversion-focused product page description with a short headline, benefit-led paragraphs and concise feature bullets.",
+    landing: "Create a complete, conversion-focused ecommerce landing page blueprint in the requested language. Include: (1) 3 distinct above-the-fold headline + subheadline combinations, (2) one recommended hero section with primary and secondary CTA text, (3) a clear problem-to-benefit value proposition, (4) 3-5 benefit blocks grounded only in supplied product facts, (5) a feature-to-customer-outcome table, (6) trust-building section suggestions that do not invent reviews, certifications or guarantees, (7) an objection-handling FAQ with 5 questions, (8) risk-reducing microcopy and transparent offer terms, (9) mobile-first layout and image/visual direction including alt text, (10) SEO title, meta description and suggested H2 outline, and (11) a concise A/B test plan with measurable conversion metrics. Mark missing merchant facts as [PLACEHOLDER]. Do not fabricate social proof or performance claims.",
     seo: "Create an SEO title (max 60 characters), meta description (max 155 characters), primary search phrase and 5 related search phrases.",
     traffic: "Build a practical 14-day customer-acquisition playbook for a small ecommerce business. Focus on discoverability and qualified traffic using the selected channels: content distribution, search-intent topics, creator or partner collaborations, helpful community participation without spam, a simple lead magnet, landing-page improvements and clear calls to action. Include the first 3 actions to complete in 48 hours, a day-by-day 14-day schedule, reusable content ideas, low-cost experiments, UTM tracking guidance, and measurable KPIs. Do not assume an advertising budget; separate free tactics from optional paid tests and never promise traffic or sales results.",
     social: "Create a coordinated organic social content pack for the selected platforms. For each selected platform provide a platform-native opening hook, concise post/caption, one clear CTA and suitable hashtags (where appropriate). Then provide a 7-day posting sequence, 3 reusable content angles, a short-form video/reel storyboard with shot-by-shot guidance, a suggested thumbnail/cover design direction, and accessible image alt text. Adapt length and tone to each platform; do not copy-paste the same caption everywhere.",
