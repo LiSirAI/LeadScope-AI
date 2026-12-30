@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyStripeSignature } from "@/lib/stripe/security";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readLimitedBody } from "@/lib/read-limited-body";
+import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
 type StripeEvent = { id: string; type: string; data: { object: Record<string, unknown> } };
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secret = getRuntimeSecret("STRIPE_WEBHOOK_SECRET");
   if (!secret) return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 500 });
   const bodyRead = await readLimitedBody(request, 1_000_000);
   if (!bodyRead.ok) {
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
     Array.isArray(event.data.object)
   ) return NextResponse.json({ error: "Invalid Stripe event." }, { status: 400 });
 
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return NextResponse.json({ error: "Billing storage is not configured." }, { status: 500 });
+  if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.json({ error: "Billing storage is not configured." }, { status: 500 });
   const admin = createAdminClient();
   const { data: claim, error: claimError } = await admin.rpc("claim_stripe_webhook_event", {
     p_event_id: event.id,
