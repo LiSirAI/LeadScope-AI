@@ -37,8 +37,6 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
     getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")
   );
   const serviceRoleConfigured = Boolean(getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY"));
-  const rateLimitConfigured = Boolean(getRuntimeSecret("LEADSCOPE_RATE_LIMIT_SECRET"));
-  const turnstileConfigured = Boolean(getRuntimeSecret("TURNSTILE_SECRET_KEY") && getRuntimeSecret("NEXT_PUBLIC_TURNSTILE_SITE_KEY"));
   const shopifyAppHandleConfigured = Boolean(getRuntimeSecret("SHOPIFY_APP_HANDLE"));
   const shopifyPartnerConfigured = Boolean(
     getRuntimeSecret("SHOPIFY_PARTNER_ID") &&
@@ -202,7 +200,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
             </div>
           ) : (
             <div className="source-grid">
-              {stores.map((store, index) => (
+              {stores.map((store) => (
                 <article className="source-card" key={store.id}>
                   <div className="source-card-top">
                     <div>
