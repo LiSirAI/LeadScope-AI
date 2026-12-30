@@ -15,6 +15,8 @@ export default function CampaignBuilder({ tenantId, stores, labels }: { tenantId
   const [source, setSource] = useState("newsletter");
   const [medium, setMedium] = useState("email");
   const [campaignKey, setCampaignKey] = useState("spring-campaign");
+  const [contentVariant, setContentVariant] = useState("");
+  const [keyword, setKeyword] = useState("");
   const [copied, setCopied] = useState(false);
 
   const generatedUrl = useMemo(() => {
@@ -25,11 +27,15 @@ export default function CampaignBuilder({ tenantId, stores, labels }: { tenantId
       url.searchParams.set("utm_source", source.trim());
       url.searchParams.set("utm_medium", medium.trim());
       url.searchParams.set("utm_campaign", campaignKey.trim().toLowerCase());
+      if (contentVariant.trim()) url.searchParams.set("utm_content", contentVariant.trim());
+      else url.searchParams.delete("utm_content");
+      if (keyword.trim()) url.searchParams.set("utm_term", keyword.trim());
+      else url.searchParams.delete("utm_term");
       return url.toString();
     } catch {
       return "";
     }
-  }, [destination, source, medium, campaignKey]);
+  }, [destination, source, medium, campaignKey, contentVariant, keyword]);
 
   async function copyLink() {
     if (!generatedUrl) return;
@@ -58,6 +64,10 @@ export default function CampaignBuilder({ tenantId, stores, labels }: { tenantId
         <div className="growth-campaign-fields">
           <label>{labels.source}<input value={source} onChange={(event) => setSource(event.target.value)} maxLength={80} required /></label>
           <label>{labels.medium}<input value={medium} onChange={(event) => setMedium(event.target.value)} maxLength={80} required /></label>
+        </div>
+        <div className="growth-campaign-fields">
+          <label>Content variation (optional)<input value={contentVariant} onChange={(event) => setContentVariant(event.target.value)} maxLength={100} placeholder="hero-banner, creator-video, email-cta" /></label>
+          <label>Keyword / audience segment (optional)<input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} placeholder="running-shoes, returning-customers" /></label>
         </div>
         <div className="growth-link-preview">
           <span className="metric-label">UTM LINK PREVIEW</span>
