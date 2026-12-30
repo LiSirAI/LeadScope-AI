@@ -116,6 +116,29 @@ jobs:
           cat health.json || true
           exit 1
 
+      - name: Verify maintenance endpoint accepts the configured secret
+        shell: bash
+        run: |
+          base="${NEXT_PUBLIC_SITE_URL%/}"
+          status="$(curl -sS -o /tmp/leadscope-maintenance-auth.json -w '%{http_code}' \
+            -X POST -H "Authorization: Bearer ${LEADSCOPE_CRON_SECRET}" \
+            -H 'Content-Type: application/json' --data '{}' \
+            "$base/api/cron/shopify-token-maintenance?auth_check=1" || true)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Maintenance auth verification expected HTTP 200, received $status"
+            cat /tmp/leadscope-maintenance-auth.json || true
+            exit 1
+          fi
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync("/tmp/leadscope-maintenance-auth.json", "utf8"));
+          if (result.authorized !== true) {
+            console.error("Maintenance endpoint did not confirm authorization.");
+            process.exit(1);
+          }
+          console.log("Production Worker accepted the configured maintenance bearer secret.");
+          NODE
+
       - name: Verify unauthenticated API requests are rejected
         shell: bash
         run: |
