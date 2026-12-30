@@ -116,50 +116,50 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
       <AppNavigation email={user.email ?? ""} activePath="/sources" />
 
       <section className="content">
-        <p className="eyebrow">PHASE 3 · DATA SOURCES</p>
+        <p className="eyebrow">{translate(locale,"phaseDataSources")}</p>
         <h1>{translate(locale,"sourcesTitle")}</h1>
-        <p className="muted">Connect Shopify to sync store orders, or register a website as a data source. Website tracking setup is handled separately by your technical team; no installation code is shown in this dashboard.</p>
+        <p className="muted">{translate(locale,"sourcesIntro")}</p>
 
         {(membershipError || tenantError || storeError) && (
-          <p className="notice error">Data loading error: {membershipError?.message ?? tenantError ?? storeError}</p>
+          <p className="notice error">{translate(locale,"dataLoadingError")}: {membershipError?.message ?? tenantError ?? storeError}</p>
         )}
         {params.error && <p className="notice error">{params.error}</p>}
         {params.created && (
-          <p className="notice success">Website source created successfully.</p>
+          <p className="notice success">{translate(locale,"websiteSourceCreated")}</p>
         )}
         {params.updated && (
-          <p className="notice success">Tracking {params.updated}.</p>
+          <p className="notice success">{translate(locale,"trackingLabel")} {params.updated}.</p>
         )}
 
-        {params.shopify === "connected" && <p className={params.webhooks === "registered" ? "notice success" : "notice"}>Shopify store connected. {params.webhooks === "registered" ? "Order, uninstall and app subscription webhook subscriptions are registered. Delivery still needs a real-event check." : "Webhook registration is pending. The scheduled maintenance job will retry automatically."}</p>}
-        {params.shopify_billing === "active" && <p className="notice success">Shopify subscription is active.</p>}
-        {params.shopify_billing === "not_active" && <p className="notice">Shopify did not activate the selected subscription.</p>}
+        {params.shopify === "connected" && <p className={params.webhooks === "registered" ? "notice success" : "notice"}>{translate(locale,"shopifyConnected")} {params.webhooks === "registered" ? translate(locale,"webhookRegistered") : translate(locale,"webhookPending")}</p>}
+        {params.shopify_billing === "active" && <p className="notice success">{translate(locale,"shopifySubscriptionActive")}</p>}
+        {params.shopify_billing === "not_active" && <p className="notice">{translate(locale,"shopifySubscriptionInactive")}</p>}
         <section className="setup-card" id="shopify-connect">
-          <div className="section-heading"><h2>{translate(locale,"connectShopify")}</h2><span className="count-pill">Shopify integration</span></div>
-          <p className="muted">Connect a merchant store using Shopify OAuth. LeadScope requests the read_orders scope and stores only order totals, currency, dates and financial status—not customer names, email addresses or delivery addresses. Shopify&apos;s default read_orders window covers orders from the last 60 days; older orders require separate approval for read_all_orders.</p>
-          <p className="notice">Developer preview only: this standalone flow is for controlled test-store integration. A public Shopify App Store release still needs Shopify-initiated installation, embedded App Bridge/session-token authentication and a no-manual-domain install flow.</p>
-          <p className="fineprint">One active Shopify store is supported per LeadScope workspace. Use a separate workspace for each additional store.</p>
-          {!shopifyConfigured && <p className="notice">Shopify OAuth is disabled until the server API key, app secret, token encryption key and Supabase service key are configured.</p>}
+          <div className="section-heading"><h2>{translate(locale,"connectShopify")}</h2><span className="count-pill">{translate(locale,"shopifyIntegration")}</span></div>
+          <p className="muted">{translate(locale,"shopifyConnectIntro")}</p>
+          <p className="notice">{translate(locale,"developerPreview")}</p>
+          <p className="fineprint">{translate(locale,"oneStorePerWorkspace")}</p>
+          {!shopifyConfigured && <p className="notice">{translate(locale,"shopifyOAuthDisabled")}</p>}
           <form action="/api/shopify/install" method="get" className="form">
             <label>{translate(locale,"workspace")}<select name="workspace" required defaultValue={tenants[0]?.id}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select></label>
             <label>{translate(locale,"shopifyDomain")}<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
             <button className="primary" type="submit" disabled={!shopifyConfigured}>{translate(locale,"connectShopifyButton")} ↗</button>
           </form>
-          {!!shopifyConnections.length && <div className="source-section"><h3>Connected Shopify stores</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">Last order sync: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "Waiting for first order webhook"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(shopifyAppHandleConfigured && serviceRoleConfigured)} partnerConfigured={shopifyPartnerConfigured}/></article>)}</div>}
-          <p className="fineprint">Shopify Dev Dashboard credentials and an encryption key must be configured on the server before connecting. Public App Store release also requires Shopify review and any required protected-customer-data approval.</p>
+          {!!shopifyConnections.length && <div className="source-section"><h3>{translate(locale,"connectedShopifyStores")}</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">{translate(locale,"lastOrderSync")}: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : "{translate(locale,"waitingFirstWebhook")}"}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(shopifyAppHandleConfigured && serviceRoleConfigured)} partnerConfigured={shopifyPartnerConfigured}/></article>)}</div>}
+          <p className="fineprint">{translate(locale,"shopifySetupFineprint")}</p>
         </section>
 
         {tenants.length === 0 ? (
           <section className="setup-card">
-            <h2>No workspace found</h2>
-            <p className="muted">Create or join a workspace before adding a website.</p>
-            <Link className="action-link" href="/">Return to dashboard ↗</Link>
+            <h2>{translate(locale,"noWorkspace")}</h2>
+            <p className="muted">{translate(locale,"createOrJoinWorkspace")}</p>
+            <Link className="action-link" href="/">{translate(locale,"returnDashboard")} ↗</Link>
           </section>
         ) : (
           <section className="setup-card" id="add-website">
             <h2>{translate(locale,"addWebsite")}</h2>
             <p className="muted">
-              Enter the website name and domain, for example example.com.
+              {translate(locale,"addWebsiteIntro")}
             </p>
             <form action={createWebsiteStore} className="form">
               <label>
@@ -171,16 +171,16 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                 </select>
               </label>
               <label>
-                Website name
+                {translate(locale,"websiteNameLabel")}
                 <input name="name" required minLength={2} maxLength={100}
                   placeholder="e.g. Main company website" />
               </label>
               <label>
-                Website domain
+                {translate(locale,"websiteDomainLabel")}
                 <input name="domain" required maxLength={255}
                   placeholder="example.com" />
               </label>
-              <button className="primary">Add website ↗</button>
+              <button className="primary">{translate(locale,"addWebsiteButton")} ↗</button>
             </form>
           </section>
         )}
@@ -194,8 +194,8 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           {stores.length === 0 ? (
             <div className="source-step-stack">
               <section className="setup-card source-step-placeholder">
-                <h3>No websites registered</h3>
-                <p className="muted">Add a website above to register it as a data source. Technical installation is not displayed in the merchant dashboard.</p>
+                <h3>{translate(locale,"noWebsites")}</h3>
+                <p className="muted">{translate(locale,"addWebsiteToRegister")}</p>
               </section>
             </div>
           ) : (
@@ -204,31 +204,31 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
                 <article className="source-card" key={store.id}>
                   <div className="source-card-top">
                     <div>
-                      <p className="eyebrow">WEBSITE SOURCE</p>
+                      <p className="eyebrow">{translate(locale,"websiteSourceLabel")}</p>
                       <h3>{store.name}</h3>
                       <p className="muted">{store.domain ?? "No domain"}</p>
                     </div>
                     <span className={store.tracking_enabled ? "status-pill active" : "status-pill"}>
-                      {store.tracking_enabled ? "Tracking active" : "Tracking off"}
+                      {store.tracking_enabled ? "{translate(locale,"trackingActive")}" : "{translate(locale,"trackingOff")}"}
                     </span>
                   </div>
                   <div className="source-details">
-                    <span>Consent required</span>
-                    <strong>{store.consent_required ? "Yes" : "No"}</strong>
+                    <span>{translate(locale,"consentRequired")}</span>
+                    <strong>{store.consent_required ? translate(locale,"yes") : translate(locale,"no")}</strong>
                   </div>
 
-                  <p className="fineprint">Custom website tracking and enquiry-form integration require technical installation. This dashboard does not expose implementation snippets. Tracking remains OFF until installation and consent handling have been completed.</p>
-                  <div className="tracking-control-panel"><strong>4 · TRACKING CONTROL</strong><p className="fineprint">Current status: {store.tracking_enabled ? "ON" : "OFF"} · Consent required: YES</p>
+                  <p className="fineprint">{translate(locale,"trackingTechNotice")}</p>
+                  <div className="tracking-control-panel"><strong>{translate(locale,"trackingControl")}</strong><p className="fineprint">{translate(locale,"currentStatus")}: {store.tracking_enabled ? translate(locale,"on") : translate(locale,"off")} · {translate(locale,"consentRequired")}: {translate(locale,"yes")}</p>
                   <form action={setWebsiteTracking} className="tracking-toggle">
                     <input type="hidden" name="store_id" value={store.id} />
                     <input type="hidden" name="enabled" value={store.tracking_enabled ? "false" : "true"} />
                     <button className={store.tracking_enabled ? "ghost-button" : "primary"} type="submit">
-                      {store.tracking_enabled ? "Disable tracking" : "Enable tracking"}
+                      {store.tracking_enabled ? store.tracking_enabled ? translate(locale,"disableTracking") : translate(locale,"enableTracking")}
                     </button>
                   </form></div>
                   <p className="fineprint">
-                    Enable tracking only after your technical team confirms installation and visitor-consent handling on your website.
-                    Do not collect insurance application details, health information, payment data, or other sensitive personal data.
+                    {translate(locale,"trackingEnableWarning")}
+                    {translate(locale,"sensitiveDataWarning")}
                   </p>
                 </article>
               ))}
@@ -237,9 +237,9 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
         </section>
 
         <div className="privacy-note">
-          <strong>Privacy and safety</strong>
+          <strong>{translate(locale,"privacySafety")}</strong>
           <p className="muted">
-            Before enabling tracking, deploy the current release and configure the required server-side Supabase service-role and rate-limit secrets in the hosting environment. Install the script, connect both consent actions to your real cookie banner, and publish your privacy notice. Tracking is OFF by default and events are accepted only after explicit consent.
+            {translate(locale,"trackingPrerequisites")}
           </p>
         </div>
       </section>
