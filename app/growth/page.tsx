@@ -223,6 +223,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           intro: translate(locale, "contentStudioIntro"),
           product: translate(locale, "contentProduct"),
           seo: translate(locale, "contentSeo"),
+          traffic: locale === "zh" ? "流量增长计划" : locale === "de" ? "Traffic-Plan" : "Traffic plan",
           social: translate(locale, "contentSocial"),
           email: translate(locale, "contentEmail"),
           ads: translate(locale, "contentAds"),
