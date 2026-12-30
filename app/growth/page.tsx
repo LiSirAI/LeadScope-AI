@@ -56,11 +56,18 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
   let hasShopify: boolean | null = null;
   let shopifyLookupError: { message: string } | null = null;
   if (getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) {
-    const admin = createAdminClient();
-    const { data: installations, error } = await admin.from("shopify_installations")
-      .select("shop_domain").eq("tenant_id", tenantId).eq("status", "active").limit(1);
-    if (error) shopifyLookupError = { message: "Shopify connection status could not be checked." };
-    else hasShopify = Boolean(installations?.length);
+    try {
+      const admin = createAdminClient();
+      const { data: installations, error } = await admin.from("shopify_installations")
+        .select("shop_domain").eq("tenant_id", tenantId).eq("status", "active").limit(1);
+      if (error) shopifyLookupError = { message: "Shopify connection status could not be checked." };
+      else hasShopify = Boolean(installations?.length);
+    } catch {
+      // A privileged lookup is optional for rendering Growth Center.
+      // Keep the connection state unknown rather than crashing the page.
+      hasShopify = null;
+      shopifyLookupError = { message: "Shopify connection status is temporarily unavailable." };
+    }
   }
   const sourceRows = (sessionRows.data ?? []) as SessionRow[];
   const orderData = (orderRows.data ?? []) as OrderRow[];
@@ -96,7 +103,17 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
     }
   }
   const revenueLabel = paidRevenue.size
-    ? [...paidRevenue.entries()].map(([currency, value]) => new Intl.NumberFormat(locale === "de" ? "de-DE" : locale === "zh" ? "zh-CN" : "en-US", { style: "currency", currency, maximumFractionDigits: 0 }).format(value)).join(" · ")
+    ? [...paidRevenue.entries()].map(([currency, value]) => {
+        const safeCurrency = /^[A-Z]{3}$/.test(currency) ? currency : "";
+        try {
+          if (!safeCurrency) return `${value.toFixed(2)} ${currency}`;
+          return new Intl.NumberFormat(locale === "de" ? "de-DE" : locale === "zh" ? "zh-CN" : "en-US", {
+            style: "currency", currency: safeCurrency, maximumFractionDigits: 0
+          }).format(value);
+        } catch {
+          return `${value.toFixed(2)} ${currency}`;
+        }
+      }).join(" · ")
     : "—";
 
   const recommendations: Recommendation[] = [];
