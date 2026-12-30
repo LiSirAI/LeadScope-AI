@@ -44,7 +44,26 @@ export default function CampaignBuilder({ tenantId, stores, labels }: { tenantId
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setCopied(false);
+      // Clipboard APIs can be unavailable in mobile Safari or restricted browser contexts.
+      // Retry with the legacy copy command, then expose the URL for manual copying.
+      try {
+        const area = document.createElement("textarea");
+        area.value = generatedUrl;
+        area.readOnly = true;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        const copiedWithFallback = document.execCommand("copy");
+        area.remove();
+        if (!copiedWithFallback) window.prompt("Copy campaign URL:", generatedUrl);
+        setCopied(copiedWithFallback);
+        if (copiedWithFallback) window.setTimeout(() => setCopied(false), 1800);
+      } catch {
+        window.prompt("Copy campaign URL:", generatedUrl);
+        setCopied(false);
+      }
     }
   }
 
