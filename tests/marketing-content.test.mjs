@@ -52,3 +52,11 @@ test("Analytics AI availability reads Cloudflare Worker runtime secrets", async 
   assert.match(source, /configured=\{Boolean\(getRuntimeSecret\("OPENAI_API_KEY"\) && getRuntimeSecret\("SUPABASE_SERVICE_ROLE_KEY"\)\)\}/);
   assert.doesNotMatch(source, /process\.env\.(?:OPENAI_API_KEY|SUPABASE_SERVICE_ROLE_KEY)/);
 });
+
+
+test("Analytics empty states direct merchants to technical verification, not script installation", async () => {
+  const source = await readFile(new URL("../app/analytics/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /Ask your technical team to verify the website integration, visitor-consent flow, and workspace tracking settings/);
+  assert.match(source, /ask your technical team to verify tracking coverage across the site/);
+  assert.doesNotMatch(source, /Install the website script|the tracking script is installed|ensure the tracker is installed/);
+});
