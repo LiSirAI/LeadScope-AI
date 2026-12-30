@@ -34,3 +34,14 @@ test("Saved marketing drafts preserve and restore the complete creative brief", 
   assert.match(source, /setTone\(draft\.tone \|\| "Clear, helpful and persuasive"\)/);
   assert.match(source, /setPlatforms\(Array\.isArray\(draft\.platforms\)/);
 });
+
+test("Marketing studio supports a landing page conversion blueprint", async () => {
+  const api = await readFile(new URL("../app/api/ai/marketing-content/route.ts", import.meta.url), "utf8");
+  const studio = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  assert.match(api, /"landing"/);
+  assert.match(api, /conversion-focused ecommerce landing page blueprint/);
+  assert.match(api, /A\/B test plan/);
+  assert.match(studio, /"landing"/);
+  assert.match(studio, /落地页转化/);
+  assert.match(studio, /Landing page/);
+});
