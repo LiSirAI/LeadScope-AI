@@ -1,89 +1,25 @@
 "use client";
-
 import { useCallback, useEffect, useState } from "react";
-
-type StatusResult = {
-  plan?: string;
-  status?: string;
-  planHandle?: string | null;
-  currentPeriodEnd?: string | null;
-  trialEndsAt?: string | null;
-  cancelAtEndOfCycle?: boolean;
-  error?: string;
-};
-
-export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, status, pricingConfigured, partnerConfigured }: { workspaceId: string; shopDomain: string; currentPlan: string; status: string; pricingConfigured: boolean; partnerConfigured: boolean }) {
-  const [plan, setPlan] = useState(currentPlan);
-  const [billingStatus, setBillingStatus] = useState(status);
-  const [periodEnd, setPeriodEnd] = useState<string | null>(null);
-  const [cancelAtEnd, setCancelAtEnd] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  const refreshStatus = useCallback(async () => {
-    try {
-      const query = new URLSearchParams({ workspace: workspaceId, shop: shopDomain });
-      const response = await fetch("/api/shopify/billing/status?" + query.toString(), { cache: "no-store" });
-      const result = await response.json() as StatusResult;
-      if (!response.ok) throw new Error(result.error || "Could not verify Shopify subscription.");
-      setPlan(result.plan || "free");
-      setBillingStatus(result.status || "not subscribed");
-      setPeriodEnd(result.currentPeriodEnd || null);
-      setCancelAtEnd(Boolean(result.cancelAtEndOfCycle));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not verify Shopify subscription.");
-    }
-  }, [workspaceId, shopDomain]);
-
-  useEffect(() => { if (partnerConfigured) void refreshStatus(); }, [refreshStatus, partnerConfigured]);
-
-  async function openPricing() {
-    setBusy(true); setError(""); setSuccess("");
-    try {
-      const response = await fetch("/api/shopify/billing/subscribe", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, shopDomain })
-      });
-      const result = await response.json() as { url?: string; error?: string };
-      if (!response.ok || !result.url) throw new Error(result.error || "Could not open Shopify App Pricing.");
-      const destination = new URL(result.url);
-      if (destination.protocol !== "https:" || destination.hostname !== "admin.shopify.com") throw new Error("Shopify returned an untrusted plan selection URL.");
-      window.location.assign(destination.toString());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not open Shopify App Pricing.");
-      setBusy(false);
-    }
-  }
-
-  async function cancel() {
-    if (!window.confirm("Schedule cancellation of this Shopify app subscription at the end of the current billing cycle?")) return;
-    setBusy(true); setError(""); setSuccess("");
-    try {
-      const response = await fetch("/api/shopify/billing/cancel", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspaceId, shopDomain })
-      });
-      const result = await response.json() as { status?: string; error?: string };
-      if (!response.ok) throw new Error(result.error || "Could not schedule cancellation.");
-      setSuccess("Cancellation scheduled for the end of the current billing cycle.");
-      await refreshStatus();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not schedule cancellation.");
-    } finally { setBusy(false); }
-  }
-
-  return <div className="shopify-billing-control">
-    {!pricingConfigured && <p className="notice">Shopify App Pricing is not configured. Set the public app handle before enabling plan selection.</p>}
-    {!partnerConfigured && <p className="notice">Partner API credentials are not configured; subscription status and cancellation cannot be verified yet.</p>}
-    <p className="fineprint">Shopify App Pricing: <strong>{plan}</strong> · {billingStatus}{cancelAtEnd ? " · cancellation scheduled" : ""}</p>
-    {periodEnd && <p className="fineprint">Current paid period ends {new Date(periodEnd).toLocaleDateString()}.</p>}
-    <div className="team-actions">
-      <button className="primary" type="button" disabled={busy || !pricingConfigured || !partnerConfigured} onClick={openPricing}>Choose or change plan in Shopify ↗</button>
-      {billingStatus === "active" && !cancelAtEnd && <button className="ghost-button" type="button" disabled={busy || !partnerConfigured} onClick={cancel}>Cancel at period end</button>}
-    </div>
-    {busy && <p className="fineprint">Connecting to Shopify…</p>}
-    {error && <p className="notice error">{error}</p>}
-    {success && <p className="notice success">{success}</p>}
-  </div>;
+type StatusResult = { plan?: string; status?: string; planHandle?: string | null; currentPeriodEnd?: string | null; trialEndsAt?: string | null; cancelAtEndOfCycle?: boolean; error?: string };
+type Locale = "en" | "de" | "zh";
+const copy = {
+ en: { verify:"Could not verify Shopify subscription.", pricing:"Could not open Shopify App Pricing.", untrusted:"Shopify returned an untrusted plan selection URL.", confirm:"Schedule cancellation at the end of the current billing cycle?", cancelError:"Could not schedule cancellation.", cancelSuccess:"Cancellation scheduled for the end of the current billing cycle.", pricingMissing:"Shopify App Pricing is not configured. Set the public app handle before enabling plan selection.", partnerMissing:"Partner API credentials are not configured; subscription status and cancellation cannot be verified yet.", scheduled:"cancellation scheduled", paidEnd:"Current paid period ends", choose:"Choose or change plan in Shopify", cancel:"Cancel at period end", connecting:"Connecting to Shopify…" },
+ de: { verify:"Das Shopify-Abonnement konnte nicht überprüft werden.", pricing:"Shopify App Pricing konnte nicht geöffnet werden.", untrusted:"Shopify hat eine nicht vertrauenswürdige Tarifauswahl-URL zurückgegeben.", confirm:"Kündigung zum Ende des aktuellen Abrechnungszeitraums vormerken?", cancelError:"Die Kündigung konnte nicht vorgemerkt werden.", cancelSuccess:"Die Kündigung wurde zum Ende des aktuellen Abrechnungszeitraums vorgemerkt.", pricingMissing:"Shopify App Pricing ist nicht konfiguriert. Legen Sie den öffentlichen App-Handle fest, bevor Sie die Tarifauswahl aktivieren.", partnerMissing:"Partner-API-Zugangsdaten fehlen. Abonnementstatus und Kündigung können noch nicht überprüft werden.", scheduled:"Kündigung vorgemerkt", paidEnd:"Der aktuelle bezahlte Zeitraum endet am", choose:"Tarif in Shopify auswählen oder ändern", cancel:"Zum Periodenende kündigen", connecting:"Verbindung zu Shopify wird hergestellt…" },
+ zh: { verify:"无法验证 Shopify 订阅状态。", pricing:"无法打开 Shopify App Pricing。", untrusted:"Shopify 返回了不可信的套餐选择链接。", confirm:"确定在当前计费周期结束时取消订阅吗？", cancelError:"无法安排取消订阅。", cancelSuccess:"已安排在当前计费周期结束时取消订阅。", pricingMissing:"尚未配置 Shopify App Pricing。启用套餐选择前，请设置公开应用 Handle。", partnerMissing:"尚未配置 Partner API 凭据，暂时无法验证订阅状态或取消订阅。", scheduled:"已安排取消", paidEnd:"当前付费周期结束时间：", choose:"在 Shopify 中选择或更改套餐", cancel:"在周期结束时取消", connecting:"正在连接 Shopify…" }
+} as const;
+export default function ShopifyBilling({ workspaceId, shopDomain, currentPlan, status, pricingConfigured, partnerConfigured, locale }: { workspaceId:string; shopDomain:string; currentPlan:string; status:string; pricingConfigured:boolean; partnerConfigured:boolean; locale:Locale }) {
+ const t=copy[locale];
+ const [plan,setPlan]=useState(currentPlan); const [billingStatus,setBillingStatus]=useState(status); const [periodEnd,setPeriodEnd]=useState<string|null>(null); const [cancelAtEnd,setCancelAtEnd]=useState(false); const [busy,setBusy]=useState(false); const [error,setError]=useState(""); const [success,setSuccess]=useState("");
+ const refreshStatus=useCallback(async()=>{ try { const query=new URLSearchParams({workspace:workspaceId,shop:shopDomain}); const response=await fetch("/api/shopify/billing/status?"+query.toString(),{cache:"no-store"}); const result=await response.json() as StatusResult; if(!response.ok) throw new Error(result.error||t.verify); setPlan(result.plan||"free"); setBillingStatus(result.status||"not subscribed"); setPeriodEnd(result.currentPeriodEnd||null); setCancelAtEnd(Boolean(result.cancelAtEndOfCycle)); } catch(e) { setError(e instanceof Error?e.message:t.verify); } },[workspaceId,shopDomain,t.verify]);
+ useEffect(()=>{if(partnerConfigured) void refreshStatus();},[refreshStatus,partnerConfigured]);
+ async function openPricing(){ setBusy(true);setError("");setSuccess("");try{const response=await fetch("/api/shopify/billing/subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({workspaceId,shopDomain})});const result=await response.json() as {url?:string;error?:string};if(!response.ok||!result.url)throw new Error(result.error||t.pricing);const destination=new URL(result.url);if(destination.protocol!=="https:"||destination.hostname!=="admin.shopify.com")throw new Error(t.untrusted);window.location.assign(destination.toString());}catch(e){setError(e instanceof Error?e.message:t.pricing);setBusy(false);} }
+ async function cancel(){if(!window.confirm(t.confirm))return;setBusy(true);setError("");setSuccess("");try{const response=await fetch("/api/shopify/billing/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({workspaceId,shopDomain})});const result=await response.json() as {status?:string;error?:string};if(!response.ok)throw new Error(result.error||t.cancelError);setSuccess(t.cancelSuccess);await refreshStatus();}catch(e){setError(e instanceof Error?e.message:t.cancelError);}finally{setBusy(false);} }
+ return <div className="shopify-billing-control">
+  {!pricingConfigured&&<p className="notice">{t.pricingMissing}</p>}
+  {!partnerConfigured&&<p className="notice">{t.partnerMissing}</p>}
+  <p className="fineprint">Shopify App Pricing: <strong>{plan}</strong> · {billingStatus}{cancelAtEnd?` · ${t.scheduled}`:""}</p>
+  {periodEnd&&<p className="fineprint">{t.paidEnd} {new Date(periodEnd).toLocaleDateString(locale==="zh"?"zh-CN":locale==="de"?"de-DE":"en-US")}.</p>}
+  <div className="team-actions"><button className="primary" type="button" disabled={busy||!pricingConfigured||!partnerConfigured} onClick={openPricing}>{t.choose} ↗</button>{billingStatus==="active"&&!cancelAtEnd&&<button className="ghost-button" type="button" disabled={busy||!partnerConfigured} onClick={cancel}>{t.cancel}</button>}</div>
+  {busy&&<p className="fineprint">{t.connecting}</p>}{error&&<p className="notice error">{error}</p>}{success&&<p className="notice success">{success}</p>}
+ </div>;
 }
