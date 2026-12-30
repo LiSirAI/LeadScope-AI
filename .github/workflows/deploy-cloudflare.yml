@@ -83,6 +83,17 @@ jobs:
             status="$(curl -sS -o health.json -w '%{http_code}' "$url" || true)"
             if [ "$status" = "200" ]; then
               cat health.json
+              node - <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("health.json", "utf8"));
+          if (typeof health.checks?.maintenanceSecretConfigured !== "boolean") {
+            console.log("::warning::Health endpoint does not expose maintenanceSecretConfigured; verify the deployed Worker revision.");
+          } else if (!health.checks.maintenanceSecretConfigured) {
+            console.log("::warning::LEADSCOPE_CRON_SECRET is not available to the running Worker. Shopify token maintenance will return HTTP 401.");
+          } else {
+            console.log("Worker confirms LEADSCOPE_CRON_SECRET is present (value not exposed).");
+          }
+          NODE
               exit 0
             fi
             echo "Health check attempt $attempt returned HTTP $status"
