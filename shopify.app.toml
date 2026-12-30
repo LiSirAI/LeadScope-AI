@@ -1,6 +1,6 @@
 # LeadScope AI - Shopify developer preview configuration
-# This file configures the existing standalone OAuth preview.
-# It is not the final public App Store embedded-app configuration.
+# Keep the existing standalone OAuth flow. Order lifecycle webhooks are
+# registered as shop-specific subscriptions through the Admin GraphQL API.
 
 name = "LeadScope AI"
 client_id = "9a5b92c766d9e592e6654389f3267c52"
@@ -21,10 +21,6 @@ api_version = "2026-10"
 
 [[webhooks.subscriptions]]
 compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
-uri = "/api/shopify/webhooks"
-
-[[webhooks.subscriptions]]
-topics = ["app/uninstalled", "orders/create", "orders/updated"]
 uri = "/api/shopify/webhooks"
 
 [build]
