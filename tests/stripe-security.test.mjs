@@ -63,8 +63,12 @@ test("Stripe webhook claims event IDs before billing writes and acknowledges pro
 test("Stripe subscription lifecycle events, not checkout completion, control paid entitlements", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../app/api/billing/webhook/route.ts", import.meta.url), "utf8");
-  const checkout = source.slice(source.indexOf('event.type === "checkout.session.completed"'), source.indexOf('event.type.startsWith("customer.subscription.")'));
-  const lifecycle = source.slice(source.indexOf('event.type.startsWith("customer.subscription.")'), source.indexOf('event.type === "invoice.payment_failed"'));
+  const checkoutStart = source.indexOf('event.type === "checkout.session.completed"');
+  const lifecycleStart = source.indexOf('event.type.startsWith("customer.subscription.")', checkoutStart);
+  const failureStart = source.indexOf('event.type === "invoice.payment_failed"', lifecycleStart);
+  assert.ok(checkoutStart >= 0 && lifecycleStart > checkoutStart && failureStart > lifecycleStart);
+  const checkout = source.slice(checkoutStart, lifecycleStart);
+  const lifecycle = source.slice(lifecycleStart, failureStart);
   assert.match(checkout, /billing_provider: "stripe"/);
   assert.doesNotMatch(checkout, /status:/);
   assert.match(lifecycle, /status: safeStatus/);
