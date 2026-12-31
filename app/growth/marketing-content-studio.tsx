@@ -123,7 +123,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   return (
     <section className="analytics-panel growth-content-studio" aria-busy={loading}>
       <div className="section-heading"><div><h2>{labels.title}</h2><p className="muted">{labels.intro}</p></div></div>
-      <div className="growth-studio-types" role="group" aria-label="Content type">
+      <div className="growth-studio-types" role="group" aria-label={language === "zh" ? "内容类型" : language === "de" ? "Inhaltstyp" : "Content type"}>
         {(["product", "landing", "seo", "traffic", "social", "email", "ads"] as const).map((item) => (
           <button type="button" key={item} disabled={loading} className={type === item ? "primary" : "ghost-button"} onClick={() => setType(item)}>
             {item === "landing" ? (language === "zh" ? "落地页转化" : language === "de" ? "Landingpage" : "Landing page") : labels[item]}
