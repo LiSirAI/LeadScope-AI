@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: cloudflare-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -73,10 +73,11 @@ jobs:
             core: ["SUPABASE_SERVICE_ROLE_KEY", "LEADSCOPE_RATE_LIMIT_SECRET"],
             tracking: ["TURNSTILE_SECRET_KEY"],
             ai: ["OPENAI_API_KEY"],
-            shopify: ["SHOPIFY_API_KEY", "SHOPIFY_API_SECRET", "SHOPIFY_TOKEN_ENCRYPTION_KEY"],
+            shopify: ["SHOPIFY_API_SECRET", "SHOPIFY_TOKEN_ENCRYPTION_KEY"],
             maintenance: ["LEADSCOPE_CRON_SECRET"],
             shopifyPartnerBilling: ["SHOPIFY_PARTNER_API_TOKEN"]
           };
+          console.log("SHOPIFY_API_KEY is supplied by the non-secret Wrangler vars configuration.");
           for (const [feature, required] of Object.entries(groups)) {
             const missing = required.filter((name) => !names.has(name));
             console.log(missing.length
@@ -95,7 +96,23 @@ jobs:
             echo "::error::LEADSCOPE_CRON_SECRET must be at least 32 characters."
             exit 1
           fi
-          printf '%s' "$LEADSCOPE_CRON_SECRET" | npx wrangler versions secret put LEADSCOPE_CRON_SECRET --name leadscope-ai
+          put_secret_with_retry() {
+            name="$1"
+            value="$2"
+            for attempt in 1 2 3 4 5; do
+              if printf '%s' "$value" | npx wrangler versions secret put "$name" --name leadscope-ai; then
+                return 0
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "::error::Cloudflare still reports a concurrent Worker update after $attempt attempts for $name."
+                return 1
+              fi
+              delay=$((attempt * 4))
+              echo "Worker version changed concurrently while binding $name; retrying in ${delay}s (attempt $attempt/5)."
+              sleep "$delay"
+            done
+          }
+          put_secret_with_retry LEADSCOPE_CRON_SECRET "$LEADSCOPE_CRON_SECRET"
 
       - name: Bind Supabase service role key to production Worker
         shell: bash
@@ -104,10 +121,32 @@ jobs:
             echo "::warning::GitHub Actions secret SUPABASE_SERVICE_ROLE_KEY is not configured. Supabase admin features will remain unavailable until it is added."
             exit 0
           fi
-          printf '%s' "$SUPABASE_SERVICE_ROLE_KEY" | npx wrangler versions secret put SUPABASE_SERVICE_ROLE_KEY --name leadscope-ai
+          put_secret_with_retry() {
+            name="$1"
+            value="$2"
+            for attempt in 1 2 3 4 5; do
+              if printf '%s' "$value" | npx wrangler versions secret put "$name" --name leadscope-ai; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then echo "::error::Cloudflare concurrent Worker update prevented binding $name."; return 1; fi
+              delay=$((attempt * 4))
+              echo "Retrying $name after concurrent Worker update in ${delay}s."
+              sleep "$delay"
+            done
+          }
+          put_secret_with_retry SUPABASE_SERVICE_ROLE_KEY "$SUPABASE_SERVICE_ROLE_KEY"
       - name: Bind optional application secrets to production Worker
         shell: bash
         run: |
+          put_secret_with_retry() {
+            name="$1"
+            value="$2"
+            for attempt in 1 2 3 4 5; do
+              if printf '%s' "$value" | npx wrangler versions secret put "$name" --name leadscope-ai; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then echo "::error::Cloudflare concurrent Worker update prevented binding $name."; return 1; fi
+              delay=$((attempt * 4))
+              echo "Retrying $name after concurrent Worker update in ${delay}s."
+              sleep "$delay"
+            done
+          }
           if [ ! -s /tmp/leadscope-worker-secrets.json ]; then
             echo "::error::Cannot safely inspect existing Worker secrets; refusing to generate or replace persistent encryption keys."
             exit 1
@@ -124,7 +163,7 @@ jobs:
             name="$1"
             value="$2"
             if [ -n "$value" ]; then
-              printf '%s' "$value" | npx wrangler versions secret put "$name" --name leadscope-ai
+              put_secret_with_retry "$name" "$value"
             elif worker_has_secret "$name"; then
               echo "Worker secret $name already exists; preserving it."
             else
@@ -137,7 +176,9 @@ jobs:
               echo "Persistent Worker secret $name already exists; preserving it."
             else
               echo "Generating a new persistent Worker secret: $name (value will not be logged)."
-              node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))' | npx wrangler versions secret put "$name" --name leadscope-ai
+              generated="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))')"
+              put_secret_with_retry "$name" "$generated"
+              unset generated
             fi
           }
           ensure_generated_secret LEADSCOPE_RATE_LIMIT_SECRET
