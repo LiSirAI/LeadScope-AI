@@ -136,6 +136,17 @@ jobs:
       - name: Bind optional application secrets to production Worker
         shell: bash
         run: |
+          put_secret_with_retry() {
+            name="$1"
+            value="$2"
+            for attempt in 1 2 3 4 5; do
+              if printf '%s' "$value" | npx wrangler versions secret put "$name" --name leadscope-ai; then return 0; fi
+              if [ "$attempt" -eq 5 ]; then echo "::error::Cloudflare concurrent Worker update prevented binding $name."; return 1; fi
+              delay=$((attempt * 4))
+              echo "Retrying $name after concurrent Worker update in ${delay}s."
+              sleep "$delay"
+            done
+          }
           if [ ! -s /tmp/leadscope-worker-secrets.json ]; then
             echo "::error::Cannot safely inspect existing Worker secrets; refusing to generate or replace persistent encryption keys."
             exit 1
