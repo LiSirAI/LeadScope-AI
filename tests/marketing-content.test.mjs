@@ -89,5 +89,7 @@ test("Marketing drafts use authenticated workspace-scoped cloud storage with loc
   assert.match(migration, /revoke truncate, references, trigger on public\.marketing_content_drafts from authenticated/i);
   assert.match(studio, /\/api\/marketing-drafts\?workspaceId=/);
   assert.match(studio, /available on other devices/);
+  assert.match(studio, /Cloud workspace · local fallback/);
+  assert.doesNotMatch(studio, /Stored in this browser only/);
   assert.match(studio, /Draft saved on this device/);
 });
