@@ -141,7 +141,10 @@
         const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
         const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
         started = true;
-        window.LeadScopeAI = { getContext: () => started ? { visitorId: anonymousId, sessionId } : null };
+        window.LeadScopeAI = {
+          getContext: () => started ? { visitorId: anonymousId, sessionId } : null,
+          track: () => { if (started) send("click", location.pathname); }
+        };
         lastPath = location.pathname + location.search;
         send("page_view", location.pathname);
         startActiveClock();
