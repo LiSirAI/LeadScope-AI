@@ -55,14 +55,13 @@ export async function POST(request: NextRequest) {
   for (const field of BRIEF_FIELDS) {
     const value = rawBrief[field];
     if (field === "platforms") {
-      if (Array.isArray(value)) brief[field] = value.filter((item): item is string => typeof item === "string").slice(0, 5);
+      if (Array.isArray(value)) brief[field] = [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0 && item.length <= 40))].slice(0, 5);
     } else if (typeof value === "string") {
       brief[field] = value.slice(0, field === "features" ? 1200 : 300);
     }
   }
   const values = {
     tenant_id: access.workspaceId,
-    created_by: access.user.id,
     draft_type: type,
     product_name: productName,
     content,
@@ -77,7 +76,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ draft: data }, { headers: { "Cache-Control": "no-store" } });
   }
   const { data, error } = await access.supabase.from("marketing_content_drafts")
-    .insert(values).select("id,draft_type,product_name,content,brief,created_at,updated_at").single();
+    .insert({ ...values, created_by: access.user.id }).select("id,draft_type,product_name,content,brief,created_at,updated_at").single();
   if (error || !data) return NextResponse.json({ error: "Draft could not be saved." }, { status: 500 });
   return NextResponse.json({ draft: data }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }
