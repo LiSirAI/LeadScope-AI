@@ -59,4 +59,5 @@ create policy marketing_drafts_delete_member on public.marketing_content_drafts
   ));
 
 grant select, insert, update, delete on public.marketing_content_drafts to authenticated;
+revoke truncate, references, trigger on public.marketing_content_drafts from authenticated;
 revoke all on public.marketing_content_drafts from anon;
