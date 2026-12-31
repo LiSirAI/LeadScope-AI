@@ -27,7 +27,7 @@ test("Downloaded marketing drafts preserve Unicode product names", async () => {
 test("Saved marketing drafts preserve and restore the complete creative brief", async () => {
   const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
   assert.match(source, /audience\?: string; features\?: string; offer\?: string; tone\?: string; platforms\?: string\[\]/);
-  assert.match(source, /content: result, audience, features, offer, tone, platforms/);
+  assert.match(source, /brief: \{ audience, features, offer, tone, platforms \}/);
   assert.match(source, /setAudience\(draft\.audience \|\| ""\)/);
   assert.match(source, /setFeatures\(draft\.features \|\| ""\)/);
   assert.match(source, /setOffer\(draft\.offer \|\| ""\)/);
@@ -68,4 +68,25 @@ test("Marketing studio locks the brief while generating and keeps iOS downloads 
   assert.match(source, /disabled=\{loading\} className=\{type === item/);
   assert.match(source, /<fieldset className="growth-platform-picker" disabled=\{loading\}>/);
   assert.match(source, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
+});
+
+
+test("Marketing drafts use authenticated workspace-scoped cloud storage with local fallback", async () => {
+  const api = await readFile(new URL("../app/api/marketing-drafts/route.ts", import.meta.url), "utf8");
+  const studio = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20261231062000_marketing_content_drafts.sql", import.meta.url), "utf8");
+  assert.match(api, /supabase\.auth\.getUser\(\)/);
+  assert.match(api, /tenant_members/);
+  assert.match(api, /marketing_content_drafts/);
+  assert.match(api, /export async function GET/);
+  assert.match(api, /export async function POST/);
+  assert.match(api, /export async function DELETE/);
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /marketing_drafts_select_member/);
+  assert.match(migration, /marketing_drafts_insert_member/);
+  assert.match(migration, /marketing_drafts_update_member/);
+  assert.match(migration, /marketing_drafts_delete_member/);
+  assert.match(studio, /\/api\/marketing-drafts\?workspaceId=/);
+  assert.match(studio, /available on other devices/);
+  assert.match(studio, /Draft saved on this device/);
 });
