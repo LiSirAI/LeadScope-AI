@@ -152,3 +152,51 @@ test("health diagnostics expose Shopify Partner configuration presence without e
   assert.match(source, /getRuntimeSecret\("SHOPIFY_APP_HANDLE"\)/);
   assert.doesNotMatch(source, /shopifyPartnerApiTokenConfigured\s*:\s*getRuntimeSecret/);
 });
+
+
+test("Shopify uninstall revokes installation credentials, cancels billing and removes synced orders", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/webhooks/route.ts", import.meta.url), "utf8");
+  const uninstall = source.slice(source.indexOf('if (topic === "app/uninstalled")'), source.indexOf('} else if (topic === "shop/redact")'));
+  assert.match(uninstall, /from\("shopify_orders"\)\.delete\(\)\.eq\("shop_domain", shop\)/);
+  assert.match(uninstall, /status: "uninstalled"/);
+  assert.match(uninstall, /encrypted_access_token: "revoked"/);
+  assert.match(uninstall, /encrypted_refresh_token: null/);
+  assert.match(uninstall, /from\("shopify_billing_subscriptions"\)\.update\(/);
+  assert.match(uninstall, /status: "cancelled"/);
+});
+
+test("Shopify shop redaction deletes every shop-linked operational record before acknowledging", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/webhooks/route.ts", import.meta.url), "utf8");
+  const redaction = source.slice(source.indexOf('} else if (topic === "shop/redact")'), source.indexOf('} else if (topic === "app_subscriptions/update")'));
+  for (const table of ["shopify_orders", "shopify_installations", "shopify_billing_subscriptions", "shopify_webhook_events"]) {
+    assert.match(redaction, new RegExp('from\\("' + table + '"\\)\\.delete\\(\\)'));
+  }
+  assert.match(redaction, /if \(ordersError\) throw ordersError/);
+  assert.match(redaction, /if \(installationError\) throw installationError/);
+  assert.match(redaction, /if \(billingError\) throw billingError/);
+  assert.match(redaction, /if \(eventsError\) throw eventsError/);
+  assert.match(redaction, /return NextResponse\.json\(\{ received: true, redacted: true \}\)/);
+});
+
+test("Shopify customer privacy requests are handled without persisting customer PII", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/webhooks/route.ts", import.meta.url), "utf8");
+  assert.match(source, /topic === "customers\/data_request" \|\| topic === "customers\/redact"/);
+  assert.match(source, /does not fetch or persist Shopify customer PII/);
+  assert.doesNotMatch(source, /from\("shopify_customers"\)/);
+});
+
+test("Shopify webhook receipts are claimed before side effects and completed only after processing", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/webhooks/route.ts", import.meta.url), "utf8");
+  const claimIndex = source.indexOf('admin.rpc("claim_shopify_webhook_delivery"');
+  const sideEffectIndex = source.indexOf('if (topic === "app/uninstalled")');
+  const processedIndex = source.indexOf('processing_status: "processed"');
+  assert.ok(claimIndex >= 0 && claimIndex < sideEffectIndex);
+  assert.ok(processedIndex > sideEffectIndex);
+  assert.match(source, /if \(claim === "processed"\)/);
+  assert.match(source, /if \(claim === "in_progress"\)/);
+  assert.match(source, /processing_status: "failed"/);
+});
