@@ -213,5 +213,5 @@ test("Shopify quota-blocked webhook orders remain recoverable after a paid upgra
   assert.match(quota, /if \(!cursorReset\) throw new Error/);
   assert.match(quota, /quotaLimitReached: true/);
   const sync = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
-  assert.match(sync, /installation.order_sync_cursor ?? null/);
+  assert.ok(sync.includes("let after: string | null = installation.order_sync_cursor ?? null;"));
 });
