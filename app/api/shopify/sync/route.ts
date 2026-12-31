@@ -7,7 +7,7 @@ import { getRuntimeSecret } from "@/lib/cloudflare-env";
 
 export const runtime = "nodejs";
 
-type Edge = { cursor: string; node: { id: string; name: string; createdAt: string; updatedAt: string; displayFinancialStatus: string; totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } } };
+type Edge = { node: { id: string; name: string; createdAt: string; updatedAt: string; displayFinancialStatus: string; totalPriceSet: { shopMoney: { amount: string; currencyCode: string } } } };
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
@@ -61,10 +61,10 @@ export async function POST(request: NextRequest) {
   if (lockError) return NextResponse.json({ error: "Shopify sync could not acquire its workspace lock." }, { status: 503 });
   if (!lockClaim) return NextResponse.json({ error: "A Shopify order sync is already running. Try again shortly." }, { status: 409 });
 
+  let synced = 0;
+  let quotaReached = false;
   try {
     let after: string | null = installation.order_sync_cursor ?? null;
-    let synced = 0;
-    let quotaReached = false;
     for (let page = 0; page < 5; page++) {
       const response = await fetch(`https://${shop}/admin/api/${installation.api_version}/graphql.json`, {
         method: "POST",
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Shopify returned an unreadable order response." }, { status: 502 });
       }
       if (result.errors?.length || !result.data?.orders) return NextResponse.json({ error: "Shopify returned an invalid order response." }, { status: 502 });
-  
+
       for (const edge of result.data.orders.edges) {
         const order = edge.node;
         const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
       if (!nextCursor) break;
       after = nextCursor;
     }
-  
+
     const { error: syncError } = await admin.from("shopify_installations")
       .update({ last_order_sync_at: new Date().toISOString() })
       .eq("tenant_id", tenantId).eq("shop_domain", shop);
