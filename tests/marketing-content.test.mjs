@@ -113,3 +113,13 @@ test("Shopify sync explains lock conflicts in all supported locales and exposes 
   assert.match(source, /aria-live="polite"/);
   assert.match(source, /if \(busy \|\| !canSyncOrders\) return/);
 });
+
+
+test("Marketing draft save prevents duplicate submissions while a cloud save is pending", async () => {
+  const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  assert.match(source, /const \[savingDraft, setSavingDraft\] = useState\(false\)/);
+  assert.match(source, /if \(!result\.trim\(\) \|\| savingDraft\) return/);
+  assert.match(source, /setSavingDraft\(true\)/);
+  assert.match(source, /finally \{\s*setSavingDraft\(false\)/);
+  assert.match(source, /disabled=\{savingDraft\} aria-busy=\{savingDraft\}/);
+});
