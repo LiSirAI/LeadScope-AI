@@ -111,5 +111,5 @@ test("Shopify sync explains lock conflicts in all supported locales and exposes 
   assert.match(source, /response\.status === 409/);
   assert.match(source, /aria-busy=\{busy\}/);
   assert.match(source, /aria-live="polite"/);
-  assert.match(source, /if \(busy\) return/);
+  assert.match(source, /if \(busy \|\| !canSyncOrders\) return/);
 });
