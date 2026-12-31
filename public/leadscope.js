@@ -141,7 +141,10 @@
         const anonymousId = readOrCreate(window.localStorage, visitorStorageKey, createId);
         const sessionId = readOrCreate(window.sessionStorage, sessionStorageKey, createId);
         started = true;
-        window.LeadScopeAI = { getContext: () => started ? { visitorId: anonymousId, sessionId } : null };
+        window.LeadScopeAI = {
+          getContext: () => started ? { visitorId: anonymousId, sessionId } : null,
+          track: () => { if (started) send("click", location.pathname); }
+        };
         lastPath = location.pathname + location.search;
         send("page_view", location.pathname);
         startActiveClock();
@@ -233,9 +236,24 @@
   };
 
   document.addEventListener("click", (event) => {
+    if (!started || !event.isTrusted || !(event.target instanceof Element)) return;
     const target = event.target;
-    if (started && target instanceof Element && target.closest("[data-leadscope-track]")) {
-      send("click", location.pathname);
+    const explicitlyTracked = target.closest("[data-leadscope-track]");
+    const link = target.closest("a[href]");
+    let externalLink = false;
+    if (link) {
+      try {
+        const destination = new URL(link.href, location.href);
+        externalLink = (destination.protocol === "https:" || destination.protocol === "http:") && destination.origin !== location.origin;
+      } catch {
+        externalLink = false;
+      }
     }
+    if (explicitlyTracked || externalLink) send("click", location.pathname);
   });
+
+  // Record form intent only. Never inspect or transmit form values or field names.
+  document.addEventListener("submit", (event) => {
+    if (started && event.isTrusted) send("click", location.pathname);
+  }, true);
 })();
