@@ -102,3 +102,14 @@ test("Marketing drafts use authenticated workspace-scoped cloud storage with loc
   assert.doesNotMatch(studio, /Stored in this browser only/);
   assert.match(studio, /Draft saved on this device/);
 });
+
+test("Shopify sync explains lock conflicts in all supported locales and exposes accessible busy state", async () => {
+  const source = await readFile(new URL("../app/sources/shopify-sync.tsx", import.meta.url), "utf8");
+  assert.match(source, /alreadyRunning:/);
+  assert.match(source, /该商店已有订单同步任务正在运行/);
+  assert.match(source, /Für diesen Shop läuft bereits eine Bestellsynchronisierung/);
+  assert.match(source, /response\.status === 409/);
+  assert.match(source, /aria-busy=\{busy\}/);
+  assert.match(source, /aria-live="polite"/);
+  assert.match(source, /if \(busy\) return/);
+});
