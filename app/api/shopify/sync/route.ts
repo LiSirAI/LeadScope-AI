@@ -42,6 +42,22 @@ export async function POST(request: NextRequest) {
     .eq("tenant_id", tenantId).eq("shop_domain", shop).eq("status", "active").maybeSingle();
   if (!installation) return NextResponse.json({ error: "No active Shopify connection found." }, { status: 404 });
 
+  // Enforce the Shopify paid-plan requirement on the server, not only in the UI.
+  // This prevents direct API calls from consuming Shopify API capacity on Free.
+  const { data: billing } = await admin.from("shopify_billing_subscriptions")
+    .select("plan_key,status")
+    .eq("tenant_id", tenantId)
+    .eq("shop_domain", shop)
+    .maybeSingle();
+  const paidPlanActive = billing?.status === "active" &&
+    ["starter", "growth", "scale"].includes(billing.plan_key || "");
+  if (!paidPlanActive) {
+    return NextResponse.json({
+      error: "Shopify order syncing requires an active paid Shopify subscription.",
+      code: "SHOPIFY_PAID_PLAN_REQUIRED"
+    }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+
   let token: string;
   try { token = await getShopifyAccessToken(installation.id); }
   catch (error) {
