@@ -87,9 +87,9 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 .global-language-switcher select{max-width:112px;border:0;background:transparent;color:inherit;font-size:12px;outline:none}
 .global-language-switcher option{background:#0b1727;color:#fff}
 .billing-actions{display:grid;gap:16px;margin-top:16px}
-.plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.plan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .plan-card,.usage-card{padding:16px;border:1px solid #26384e;border-radius:14px;background:#101e30}
-.plan-card h3{margin:0 0 8px}
+.plan-card h3{margin:0 0 8px}.plan-price{font-size:1.35rem;font-weight:750;margin:8px 0}.plan-card ul{padding-left:18px;margin:10px 0}.plan-card li{margin:5px 0;color:var(--muted,#aab7c8)}
 .plan-card .primary{margin-top:14px;width:100%}
 .usage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .usage-card .section-heading{gap:12px;align-items:center}
