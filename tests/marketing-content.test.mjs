@@ -123,3 +123,10 @@ test("Marketing draft save prevents duplicate submissions while a cloud save is 
   assert.match(source, /finally \{\s*setSavingDraft\(false\)/);
   assert.match(source, /disabled=\{savingDraft\} aria-busy=\{savingDraft\}/);
 });
+
+test("Growth Center prefers a local recovery copy over stale cloud content after a failed save", async () => {
+  const source = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
+  assert.match(source, /Local fallback entries may be newer edits of an existing cloud draft/);
+  assert.match(source, /const localIds = new Set\(local\.map\(\(draft\) => draft\.id\)\)/);
+  assert.match(source, /\[\.\.\.local, \.\.\.cloud\.filter\(\(draft\) => !localIds\.has\(draft\.id\)\)\]/);
+});
