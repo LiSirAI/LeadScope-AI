@@ -141,6 +141,14 @@ export async function POST(request: NextRequest) {
         p_updated_at_shopify: orderPayload.updated_at
       });
       if (error?.code === "54000") {
+        // The webhook is acknowledged to avoid endless Shopify retries, but the
+        // order must remain recoverable after a paid-plan upgrade. Reset the
+        // incremental cursor so the next authorized sync starts from the newest
+        // orders and can replay this quota-blocked order idempotently.
+        const { error: cursorError } = await admin.from("shopify_installations")
+          .update({ order_sync_cursor: null })
+          .eq("id", installation.id);
+        if (cursorError) throw cursorError;
         const { error: receiptError } = await admin.from("shopify_webhook_events")
           .update({ processing_status: "ignored", processed_at: new Date().toISOString(), processing_started_at: null })
           .eq("shop_domain", shop).eq("delivery_id", deliveryId);
