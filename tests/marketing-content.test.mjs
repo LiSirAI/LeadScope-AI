@@ -68,6 +68,15 @@ test("Marketing studio locks the brief while generating and keeps iOS downloads 
   assert.match(source, /window\.setTimeout\(\(\) => URL\.revokeObjectURL\(url\), 1000\)/);
 });
 
+test("Shopify order sync renews its lease and guards cursor writes against stale workers", async () => {
+  const source = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
+  assert.match(source, /Renew the lease before each page/);
+  assert.match(source, /const renewedUntil = new Date\(Date\.now\(\) \+ 15 \* 60 \* 1000\)/);
+  assert.match(source, /\.eq\("order_sync_lock_until", lockUntil\)/);
+  assert.match(source, /if \(cursorError \|\| !cursorSaved\)/);
+  assert.match(source, /if \(syncError \|\| !syncSaved\)/);
+});
+
 test("Marketing drafts use authenticated workspace-scoped cloud storage with local fallback", async () => {
   const api = await readFile(new URL("../app/api/marketing-drafts/route.ts", import.meta.url), "utf8");
   const studio = await readFile(new URL("../app/growth/marketing-content-studio.tsx", import.meta.url), "utf8");
