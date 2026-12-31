@@ -136,3 +136,19 @@ test("Shopify order sync checkpoints completed pages and resumes from the saved 
   assert.match(source, /update\(\{ order_sync_cursor: nextCursor \}\)/);
   assert.match(source, /if \(!nextCursor\) break/);
 });
+
+
+test("health diagnostics expose Shopify Partner configuration presence without exposing secret values", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/health/route.ts", import.meta.url), "utf8");
+  for (const name of [
+    "shopifyPartnerIdConfigured",
+    "shopifyPartnerApiTokenConfigured",
+    "shopifyAppGidConfigured",
+    "shopifyAppHandleConfigured"
+  ]) assert.match(source, new RegExp(name));
+  assert.match(source, /getRuntimeSecret\("SHOPIFY_PARTNER_API_TOKEN"\)/);
+  assert.match(source, /getRuntimeSecret\("SHOPIFY_APP_GID"\)/);
+  assert.match(source, /getRuntimeSecret\("SHOPIFY_APP_HANDLE"\)/);
+  assert.doesNotMatch(source, /shopifyPartnerApiTokenConfigured\s*:\s*getRuntimeSecret/);
+});
