@@ -26,6 +26,10 @@ export async function GET() {
   const shopifyApiSecretConfigured = Boolean(getRuntimeSecret("SHOPIFY_API_SECRET"));
   const shopifyTokenEncryptionKey = getRuntimeSecret("SHOPIFY_TOKEN_ENCRYPTION_KEY") || "";
   const shopifyTokenEncryptionKeyConfigured = Buffer.from(shopifyTokenEncryptionKey, "base64").length === 32;
+  const shopifyPartnerIdConfigured = /^\\d+$/.test(getRuntimeSecret("SHOPIFY_PARTNER_ID") || "");
+  const shopifyPartnerApiTokenConfigured = Boolean(getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN"));
+  const shopifyAppGidConfigured = /^gid:\\/\\/shopify\\/App\\//.test(getRuntimeSecret("SHOPIFY_APP_GID") || "");
+  const shopifyAppHandleConfigured = /^[a-z0-9-]{2,100}$/.test(getRuntimeSecret("SHOPIFY_APP_HANDLE") || "");
   let cloudflareContextAvailable = false;
   let workerSecretBindingPresent = false;
   try {
@@ -54,6 +58,10 @@ export async function GET() {
         shopifyApiKeyConfigured,
         shopifyApiSecretConfigured,
         shopifyTokenEncryptionKeyConfigured,
+        shopifyPartnerIdConfigured,
+        shopifyPartnerApiTokenConfigured,
+        shopifyAppGidConfigured,
+        shopifyAppHandleConfigured,
         cloudflareContextAvailable,
         workerSecretBindingPresent,
         processEnvSecretPresent,
