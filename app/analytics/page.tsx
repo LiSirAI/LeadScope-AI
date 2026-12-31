@@ -146,6 +146,34 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
     shopifyPageFrom += 1000;
   }
 
+  // Page through the full 14-day traffic sample instead of silently truncating
+  // engagement metrics and trend charts at the API's 2,000-row request limit.
+  let sessionPageFrom = 2000;
+  while (!pagedQueryError && sessions.length >= sessionPageFrom) {
+    const { data, error } = await supabase.from("sessions")
+      .select("id,started_at,active_duration_seconds,source,medium,campaign,landing_page")
+      .eq("tenant_id", tenantId).gte("started_at", sinceIso)
+      .order("started_at", { ascending: true })
+      .range(sessionPageFrom, sessionPageFrom + 1999);
+    if (error) { pagedQueryError = error; break; }
+    const page = (data ?? []) as SessionRow[];
+    sessions.push(...page);
+    if (page.length < 2000) break;
+    sessionPageFrom += 2000;
+  }
+  let eventPageFrom = 2000;
+  while (!pagedQueryError && events.length >= eventPageFrom) {
+    const { data, error } = await supabase.from("events")
+      .select("id,event_type,page_path,occurred_at").eq("tenant_id", tenantId)
+      .gte("occurred_at", sinceIso).order("occurred_at", { ascending: false })
+      .range(eventPageFrom, eventPageFrom + 1999);
+    if (error) { pagedQueryError = error; break; }
+    const page = (data ?? []) as EventRow[];
+    events.push(...page);
+    if (page.length < 2000) break;
+    eventPageFrom += 2000;
+  }
+
   const queryError = visitorResult.error ?? sessionCountResult.error ?? eventCountResult.error ?? leadResult.error ?? conversionResult.error ?? sessionRowsResult.error ?? eventRowsResult.error ?? storeResult.error ?? shopifyOrderResult.error ?? pagedQueryError;
   const sessionTotal = sessionCountResult.count ?? 0;
   const leadTotal = leadResult.count ?? leads.length;
@@ -202,6 +230,10 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
   const pageRows = [...pageMap.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 6);
   const eventMap = new Map<string, number>();
   for (const event of events) eventMap.set(event.event_type, (eventMap.get(event.event_type) ?? 0) + 1);
+  const trackedClicks = events.filter((event) => event.event_type === "click").length;
+  const clickEngagementRate = sessions.length > 0
+    ? `${((trackedClicks / sessions.length) * 100).toFixed(1)}%`
+    : "—";
   const eventRows = [...eventMap.entries()].map(([label, value]) => ({ label: label.replaceAll("_", " "), value })).sort((a, b) => b.value - a.value);
   const leadStatuses = ["new", "contacted", "qualified", "won", "lost"].map((status) => ({ label: status[0].toUpperCase() + status.slice(1), value: leads.filter((lead) => lead.status === status).length })).filter((row) => row.value > 0);
   const recentEvents = events.slice(0, 12);
@@ -233,6 +265,13 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
       performanceSignals.push({
         title: "Leads may need follow-up",
         detail: `${openLeads.toLocaleString("en-US")} leads are currently marked New or Contacted. Review the CRM queue and update statuses after each follow-up.`,
+        tone: "attention"
+      });
+    }
+    if (trackedClicks === 0) {
+      performanceSignals.push({
+        title: "No engagement clicks recorded",
+        detail: "No consented CTA or outbound-link click events were recorded in the displayed 14-day sample. Add the LeadScope tracker to key pages and mark important calls to action with data-leadscope-track.",
         tone: "attention"
       });
     }
@@ -273,6 +312,8 @@ export default async function AnalyticsPage({ searchParams }: AnalyticsProps) {
           <Metric label={translate(locale,"sessions")} value={sessionTotal} note="All-time recorded visits" />
           <Metric label={translate(locale,"avgActive")} value={averageActiveTime} note="Per session · last 14 days" />
           <Metric label={translate(locale,"events")} value={eventCountResult.count ?? 0} note="All-time recorded website events" />
+          <Metric label="Tracked engagement clicks" value={trackedClicks} note="Last 14 days · consented CTA and outbound-link clicks" />
+          <Metric label="Clicks per session" value={clickEngagementRate} note="Last 14 days · clicks divided by recorded sessions; not a unique-user rate" />
           <Metric label={translate(locale,"leads")} value={leadTotal} note="All-time saved business enquiries" />
           <Metric label={translate(locale,"conversions")} value={conversionTotal} note="Recorded business outcomes" />
           <Metric label={translate(locale,"shopifyOrders")} value={shopifyOrderTotal} note="Orders imported from connected stores" />
