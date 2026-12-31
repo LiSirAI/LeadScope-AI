@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  const lockUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  let lockUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
   const lockNow = new Date().toISOString();
   const { data: lockClaim, error: lockError } = await admin.from("shopify_installations")
     .update({ order_sync_lock_until: lockUntil })
@@ -66,6 +66,18 @@ export async function POST(request: NextRequest) {
   try {
     let after: string | null = installation.order_sync_cursor ?? null;
     for (let page = 0; page < 5; page++) {
+      // Renew the lease before each page so a slow Shopify response cannot let
+      // another worker take over while this worker is still processing orders.
+      const renewedUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      const { data: renewedLock, error: renewError } = await admin.from("shopify_installations")
+        .update({ order_sync_lock_until: renewedUntil })
+        .eq("id", installation.id)
+        .eq("order_sync_lock_until", lockUntil)
+        .select("id")
+        .maybeSingle();
+      if (renewError) return NextResponse.json({ error: "Shopify sync could not renew its workspace lock." }, { status: 503 });
+      if (!renewedLock) return NextResponse.json({ error: "Shopify sync lost its workspace lock. Start a new sync." }, { status: 409 });
+      lockUntil = renewedUntil;
       const response = await fetch(`https://${shop}/admin/api/${installation.api_version}/graphql.json`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
@@ -109,20 +121,26 @@ export async function POST(request: NextRequest) {
       const nextCursor = result.data.orders.pageInfo.hasNextPage
         ? result.data.orders.pageInfo.endCursor
         : null;
-      const { error: cursorError } = await admin.from("shopify_installations")
+      const { data: cursorSaved, error: cursorError } = await admin.from("shopify_installations")
         .update({ order_sync_cursor: nextCursor })
-        .eq("id", installation.id);
-      if (cursorError) {
+        .eq("id", installation.id)
+        .eq("order_sync_lock_until", lockUntil)
+        .select("id")
+        .maybeSingle();
+      if (cursorError || !cursorSaved) {
         return NextResponse.json({ error: "Orders were saved, but the sync cursor could not be checkpointed. Retry the sync safely." }, { status: 500 });
       }
       if (!nextCursor) break;
       after = nextCursor;
     }
 
-    const { error: syncError } = await admin.from("shopify_installations")
+    const { data: syncSaved, error: syncError } = await admin.from("shopify_installations")
       .update({ last_order_sync_at: new Date().toISOString() })
-      .eq("tenant_id", tenantId).eq("shop_domain", shop);
-    if (syncError) return NextResponse.json({ error: "Orders were synced, but the sync timestamp could not be saved." }, { status: 500 });
+      .eq("id", installation.id)
+      .eq("order_sync_lock_until", lockUntil)
+      .select("id")
+      .maybeSingle();
+    if (syncError || !syncSaved) return NextResponse.json({ error: "Orders were synced, but the sync timestamp could not be saved because the sync lock was lost." }, { status: 500 });
   } finally {
     await admin.from("shopify_installations")
       .update({ order_sync_lock_until: null })
