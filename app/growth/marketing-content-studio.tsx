@@ -26,6 +26,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [copied, setCopied] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<SavedDraft[]>([]);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
@@ -85,7 +86,8 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   }
 
   async function saveDraft() {
-    if (!result.trim()) return;
+    if (!result.trim() || savingDraft) return;
+    setSavingDraft(true);
     const existing = activeDraftId ? savedDrafts.find((draft) => draft.id === activeDraftId) : undefined;
     const responseBody = {
       ...(existing && draftIdIsUuid(existing.id) ? { id: existing.id } : {}),
@@ -124,6 +126,8 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
       } catch {
         setDraftMessage(language === "zh" ? "保存失败：云端和本机存储均不可用。" : language === "de" ? "Speichern fehlgeschlagen: Cloud- und lokaler Speicher sind nicht verfügbar." : "Save failed: neither cloud nor local storage is available.");
       }
+    } finally {
+      setSavingDraft(false);
     }
   }
 
@@ -215,7 +219,7 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
         {loading ? labels.generating : labels.generate}
       </button>
       {error && <p className="notice error" role="alert">{error}</p>}
-      {result ? <div className="growth-generated-output"><div className="section-heading"><div><strong>AI draft · Review before publishing</strong>{generatedAt && <p className="fineprint">Generated {new Date(generatedAt).toLocaleString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</p>}</div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" onClick={saveDraft}>{activeDraftId ? (language === "zh" ? "保存修改" : language === "de" ? "Änderungen speichern" : "Save changes") : (language === "zh" ? "保存草稿" : language === "de" ? "Entwurf speichern" : "Save draft")}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><textarea className="growth-draft-editor" aria-label={language === "zh" ? "编辑营销草稿" : language === "de" ? "Marketingentwurf bearbeiten" : "Edit marketing draft"} rows={18} value={result} onChange={(event) => setResult(event.target.value)} spellCheck /></div> : null}
+      {result ? <div className="growth-generated-output"><div className="section-heading"><div><strong>AI draft · Review before publishing</strong>{generatedAt && <p className="fineprint">Generated {new Date(generatedAt).toLocaleString(language === "de" ? "de-DE" : language === "zh" ? "zh-CN" : "en-US")}</p>}</div><div className="growth-studio-types"><button type="button" className="ghost-button" onClick={copyResult}>{copied ? labels.copied : labels.copy}</button><button type="button" className="ghost-button" disabled={savingDraft} aria-busy={savingDraft} onClick={saveDraft}>{savingDraft ? (language === "zh" ? "正在保存…" : language === "de" ? "Wird gespeichert…" : "Saving…") : activeDraftId ? (language === "zh" ? "保存修改" : language === "de" ? "Änderungen speichern" : "Save changes") : (language === "zh" ? "保存草稿" : language === "de" ? "Entwurf speichern" : "Save draft")}</button><button type="button" className="ghost-button" onClick={downloadResult}>{language === "zh" ? "下载 .md" : language === "de" ? ".md herunterladen" : "Download .md"}</button></div></div><textarea className="growth-draft-editor" aria-label={language === "zh" ? "编辑营销草稿" : language === "de" ? "Marketingentwurf bearbeiten" : "Edit marketing draft"} rows={18} value={result} onChange={(event) => setResult(event.target.value)} spellCheck /></div> : null}
       {draftMessage && <p className="fineprint" role="status">{draftMessage}</p>}
       <section className="growth-saved-drafts" aria-label={language === "zh" ? "已保存草稿" : language === "de" ? "Gespeicherte Entwürfe" : "Saved drafts"}>
         <div className="section-heading"><strong>{language === "zh" ? "已保存草稿" : language === "de" ? "Gespeicherte Entwürfe" : "Saved drafts"}</strong><span className="fineprint">{savedDrafts.length}/10 · {language === "zh" ? "云端工作区保存 · 本机备用" : language === "de" ? "Cloud-Arbeitsbereich · lokale Sicherung" : "Cloud workspace · local fallback"}</span></div>
