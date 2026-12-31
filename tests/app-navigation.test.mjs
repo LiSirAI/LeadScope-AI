@@ -58,3 +58,16 @@ test("Shopify and website source screens have complete English, German and Chine
   assert.match(sources, /<ShopifySync[^>]*locale=\{locale\}/);
   assert.match(sources, /<ShopifyBillingActions[^>]*locale=\{locale\}/);
 });
+
+
+test("Growth Center does not display zero metrics or recommendations when analytics queries fail", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/growth/page.tsx", import.meta.url), "utf8");
+  const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
+  assert.match(source, /if \(!dataError\) \{/);
+  assert.match(source, /dataError \? "—" : sessions\.toLocaleString\(\)/);
+  assert.match(source, /dataError \? "—" : leads\.toLocaleString\(\)/);
+  assert.match(source, /dataError \? "—" : orders\.toLocaleString\(\)/);
+  assert.match(source, /growthDataUnavailable/);
+  assert.equal((dictionary.match(/growthDataUnavailable:"/g) || []).length, 3);
+});
