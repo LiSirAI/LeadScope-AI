@@ -32,43 +32,99 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
   const [draftMessage, setDraftMessage] = useState("");
 
   const draftsKey = `leadscope:marketing-drafts:${workspaceId}`;
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(draftsKey);
-      const parsed = raw ? JSON.parse(raw) as unknown : [];
-      if (Array.isArray(parsed)) setSavedDrafts(parsed.filter((item): item is SavedDraft =>
-        item && typeof item.id === "string" && typeof item.content === "string" &&
-        typeof item.productName === "string" && typeof item.createdAt === "string" &&
-        ["product", "landing", "seo", "traffic", "social", "email", "ads"].includes(item.type)
-      ).slice(0, 10));
-    } catch {
-      setDraftMessage(language === "zh" ? "无法读取本机保存的草稿。" : language === "de" ? "Gespeicherte lokale Entwürfe konnten nicht gelesen werden." : "Saved local drafts could not be loaded.");
-    }
-  }, [draftsKey, language]);
+  const draftIdIsUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+  const localMessage = language === "zh" ? "草稿已保存在当前设备；云端暂不可用。" : language === "de" ? "Entwurf lokal gespeichert; Cloud-Speicher derzeit nicht verfügbar." : "Draft saved on this device; cloud storage is currently unavailable.";
 
-  function persistDrafts(next: SavedDraft[]): boolean {
+  useEffect(() => {
+    let cancelled = false;
+    async function loadDrafts() {
+      let local: SavedDraft[] = [];
+      try {
+        const raw = window.localStorage.getItem(draftsKey);
+        const parsed = raw ? JSON.parse(raw) as unknown : [];
+        if (Array.isArray(parsed)) local = parsed.filter((item): item is SavedDraft =>
+          item && typeof item.id === "string" && typeof item.content === "string" &&
+          typeof item.productName === "string" && typeof item.createdAt === "string" &&
+          ["product", "landing", "seo", "traffic", "social", "email", "ads"].includes(item.type)
+        ).slice(0, 10);
+      } catch {
+        if (!cancelled) setDraftMessage(language === "zh" ? "无法读取本机保存的草稿。" : language === "de" ? "Lokale Entwürfe konnten nicht gelesen werden." : "Local drafts could not be read.");
+      }
+      try {
+        const response = await fetch(`/api/marketing-drafts?workspaceId=${encodeURIComponent(workspaceId)}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("Cloud drafts unavailable");
+        const data = await response.json() as { drafts?: Array<{ id: string; draft_type: SavedDraft["type"]; product_name: string; content: string; brief?: Record<string, unknown>; created_at: string }> };
+        const cloud = (data.drafts ?? []).map((item): SavedDraft => ({
+          id: item.id, type: item.draft_type, productName: item.product_name, content: item.content,
+          createdAt: item.created_at, audience: typeof item.brief?.audience === "string" ? item.brief.audience : "",
+          features: typeof item.brief?.features === "string" ? item.brief.features : "",
+          offer: typeof item.brief?.offer === "string" ? item.brief.offer : "",
+          tone: typeof item.brief?.tone === "string" ? item.brief.tone : "",
+          platforms: Array.isArray(item.brief?.platforms) ? item.brief.platforms.filter((v): v is string => typeof v === "string") : []
+        }));
+        if (!cancelled) {
+          const cloudIds = new Set(cloud.map((draft) => draft.id));
+          setSavedDrafts([...cloud, ...local.filter((draft) => !cloudIds.has(draft.id))].slice(0, 10));
+        }
+      } catch {
+        if (!cancelled) setSavedDrafts(local);
+      }
+    }
+    void loadDrafts();
+    return () => { cancelled = true; };
+  }, [draftsKey, language, workspaceId]);
+
+  function persistLocalDrafts(next: SavedDraft[]) {
     try {
-      window.localStorage.setItem(draftsKey, JSON.stringify(next));
-      setSavedDrafts(next);
-      setDraftMessage(language === "zh" ? "草稿已保存在当前设备。" : language === "de" ? "Entwurf auf diesem Gerät gespeichert." : "Draft saved on this device.");
+      const localOnly = next.filter((draft) => !draftIdIsUuid(draft.id));
+      window.localStorage.setItem(draftsKey, JSON.stringify(localOnly));
       return true;
     } catch {
-      setDraftMessage(language === "zh" ? "保存失败：本机草稿未更改。请检查浏览器存储空间或隐私设置。" : language === "de" ? "Speichern fehlgeschlagen: Der lokale Entwurf blieb unverändert. Browser-Speicher oder Datenschutzeinstellungen prüfen." : "Save failed: your local drafts were left unchanged. Check browser storage or privacy settings.");
       return false;
     }
   }
 
-  function saveDraft() {
+  async function saveDraft() {
     if (!result.trim()) return;
-    if (activeDraftId) {
-      const updated = savedDrafts.map((draft) => draft.id === activeDraftId
-        ? { ...draft, type, productName: productName.trim() || "Untitled", content: result, audience, features, offer, tone, platforms }
-        : draft);
-      if (persistDrafts(updated)) setActiveDraftId(activeDraftId);
-      return;
+    const existing = activeDraftId ? savedDrafts.find((draft) => draft.id === activeDraftId) : undefined;
+    const responseBody = {
+      ...(existing && draftIdIsUuid(existing.id) ? { id: existing.id } : {}),
+      type, productName: productName.trim() || "Untitled", content: result,
+      brief: { audience, features, offer, tone, platforms }
+    };
+    try {
+      const response = await fetch(`/api/marketing-drafts?workspaceId=${encodeURIComponent(workspaceId)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(responseBody)
+      });
+      const data = await response.json() as { draft?: { id: string; draft_type: SavedDraft["type"]; product_name: string; content: string; created_at: string; brief?: Record<string, unknown> }; error?: string };
+      if (!response.ok || !data.draft) throw new Error(data.error || "Cloud save failed");
+      const item = data.draft;
+      const saved: SavedDraft = {
+        id: item.id, type: item.draft_type, productName: item.product_name, content: item.content, createdAt: item.created_at,
+        audience: typeof item.brief?.audience === "string" ? item.brief.audience : audience,
+        features: typeof item.brief?.features === "string" ? item.brief.features : features,
+        offer: typeof item.brief?.offer === "string" ? item.brief.offer : offer,
+        tone: typeof item.brief?.tone === "string" ? item.brief.tone : tone,
+        platforms: Array.isArray(item.brief?.platforms) ? item.brief.platforms.filter((v): v is string => typeof v === "string") : platforms
+      };
+      const next = [saved, ...savedDrafts.filter((draft) => draft.id !== activeDraftId && draft.id !== saved.id)].slice(0, 10);
+      persistLocalDrafts(next);
+      setSavedDrafts(next); setActiveDraftId(saved.id);
+      setDraftMessage(language === "zh" ? "草稿已安全保存到工作空间，可在其他设备继续编辑。" : language === "de" ? "Entwurf sicher im Arbeitsbereich gespeichert und auf anderen Geräten verfügbar." : "Draft saved securely to this workspace and available on other devices.");
+    } catch {
+      const draft: SavedDraft = {
+        id: existing?.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        type, productName: productName.trim() || "Untitled", content: result,
+        createdAt: existing?.createdAt || generatedAt || new Date().toISOString(), audience, features, offer, tone, platforms
+      };
+      const next = [draft, ...savedDrafts.filter((item) => item.id !== activeDraftId)].slice(0, 10);
+      try {
+        window.localStorage.setItem(draftsKey, JSON.stringify(next));
+        setSavedDrafts(next); setActiveDraftId(draft.id); setDraftMessage(localMessage);
+      } catch {
+        setDraftMessage(language === "zh" ? "保存失败：云端和本机存储均不可用。" : language === "de" ? "Speichern fehlgeschlagen: Cloud- und lokaler Speicher sind nicht verfügbar." : "Save failed: neither cloud nor local storage is available.");
+      }
     }
-    const draft: SavedDraft = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, productName: productName.trim() || "Untitled", content: result, createdAt: generatedAt || new Date().toISOString(), audience, features, offer, tone, platforms };
-    if (persistDrafts([draft, ...savedDrafts].slice(0, 10))) setActiveDraftId(draft.id);
   }
 
   function openDraft(draft: SavedDraft) {
@@ -76,8 +132,25 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
     setDraftMessage(language === "zh" ? "已载入草稿。" : language === "de" ? "Entwurf geladen." : "Draft loaded.");
   }
 
-  function removeDraft(id: string) {
-    if (persistDrafts(savedDrafts.filter((draft) => draft.id !== id)) && activeDraftId === id) setActiveDraftId(null);
+  async function removeDraft(id: string) {
+    if (draftIdIsUuid(id)) {
+      try {
+        const response = await fetch(`/api/marketing-drafts?workspaceId=${encodeURIComponent(workspaceId)}`, {
+          method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id })
+        });
+        if (!response.ok) throw new Error("Delete failed");
+      } catch {
+        setDraftMessage(language === "zh" ? "云端删除失败，请稍后重试。" : language === "de" ? "Cloud-Löschen fehlgeschlagen. Bitte später erneut versuchen." : "Cloud delete failed. Please retry.");
+        return;
+      }
+    }
+    const next = savedDrafts.filter((draft) => draft.id !== id);
+    persistLocalDrafts(next);
+    if (!draftIdIsUuid(id)) {
+      try { window.localStorage.setItem(draftsKey, JSON.stringify(next.filter((draft) => !draftIdIsUuid(draft.id)))); } catch { /* Keep in-memory state. */ }
+    }
+    setSavedDrafts(next);
+    if (activeDraftId === id) setActiveDraftId(null);
   }
 
   async function generate() {
