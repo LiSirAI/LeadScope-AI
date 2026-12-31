@@ -50,66 +50,84 @@ export async function POST(request: NextRequest) {
     }, { status: 503 });
   }
 
-  let after: string | null = installation.order_sync_cursor ?? null;
-  let synced = 0;
-  let quotaReached = false;
-  for (let page = 0; page < 5; page++) {
-    const response = await fetch(`https://${shop}/admin/api/${installation.api_version}/graphql.json`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
-      body: JSON.stringify({
-        query: "query LeadScopeOrders($after: String) { orders(first: 100, after: $after, sortKey: CREATED_AT, reverse: true) { edges { cursor node { id name createdAt updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage endCursor } } }",
-        variables: { after }
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(20000)
-    }).catch(() => null);
-    if (!response?.ok) return NextResponse.json({ error: "Shopify order sync request failed." }, { status: 502 });
-    let result: { data?: { orders?: { edges: Edge[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: unknown[] };
-    try {
-      result = await response.json() as typeof result;
-    } catch {
-      return NextResponse.json({ error: "Shopify returned an unreadable order response." }, { status: 502 });
-    }
-    if (result.errors?.length || !result.data?.orders) return NextResponse.json({ error: "Shopify returned an invalid order response." }, { status: 502 });
+  const lockUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const lockNow = new Date().toISOString();
+  const { data: lockClaim, error: lockError } = await admin.from("shopify_installations")
+    .update({ order_sync_lock_until: lockUntil })
+    .eq("id", installation.id)
+    .or(`order_sync_lock_until.is.null,order_sync_lock_until.lt.${lockNow}`)
+    .select("id")
+    .maybeSingle();
+  if (lockError) return NextResponse.json({ error: "Shopify sync could not acquire its workspace lock." }, { status: 503 });
+  if (!lockClaim) return NextResponse.json({ error: "A Shopify order sync is already running. Try again shortly." }, { status: 409 });
 
-    for (const edge of result.data.orders.edges) {
-      const order = edge.node;
-      const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
-        p_tenant_id: tenantId,
-        p_shop_domain: shop,
-        p_shopify_order_gid: order.id,
-        p_order_name: order.name,
-        p_currency: order.totalPriceSet.shopMoney.currencyCode,
-        p_total_amount: Number(order.totalPriceSet.shopMoney.amount),
-        p_financial_status: order.displayFinancialStatus,
-        p_created_at_shopify: order.createdAt,
-        p_updated_at_shopify: order.updatedAt
-      });
-      if (error?.code === "54000") { quotaReached = true; break; }
-      if (error) return NextResponse.json({ error: "A Shopify order could not be saved safely." }, { status: 500 });
-      synced++;
+  try {
+    let after: string | null = installation.order_sync_cursor ?? null;
+    let synced = 0;
+    let quotaReached = false;
+    for (let page = 0; page < 5; page++) {
+      const response = await fetch(`https://${shop}/admin/api/${installation.api_version}/graphql.json`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": token },
+        body: JSON.stringify({
+          query: "query LeadScopeOrders($after: String) { orders(first: 100, after: $after, sortKey: CREATED_AT, reverse: true) { edges { cursor node { id name createdAt updatedAt displayFinancialStatus totalPriceSet { shopMoney { amount currencyCode } } } } pageInfo { hasNextPage endCursor } } }",
+          variables: { after }
+        }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000)
+      }).catch(() => null);
+      if (!response?.ok) return NextResponse.json({ error: "Shopify order sync request failed." }, { status: 502 });
+      let result: { data?: { orders?: { edges: Edge[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }; errors?: unknown[] };
+      try {
+        result = await response.json() as typeof result;
+      } catch {
+        return NextResponse.json({ error: "Shopify returned an unreadable order response." }, { status: 502 });
+      }
+      if (result.errors?.length || !result.data?.orders) return NextResponse.json({ error: "Shopify returned an invalid order response." }, { status: 502 });
+  
+      for (const edge of result.data.orders.edges) {
+        const order = edge.node;
+        const { error } = await admin.rpc("upsert_shopify_order_with_quota", {
+          p_tenant_id: tenantId,
+          p_shop_domain: shop,
+          p_shopify_order_gid: order.id,
+          p_order_name: order.name,
+          p_currency: order.totalPriceSet.shopMoney.currencyCode,
+          p_total_amount: Number(order.totalPriceSet.shopMoney.amount),
+          p_financial_status: order.displayFinancialStatus,
+          p_created_at_shopify: order.createdAt,
+          p_updated_at_shopify: order.updatedAt
+        });
+        if (error?.code === "54000") { quotaReached = true; break; }
+        if (error) return NextResponse.json({ error: "A Shopify order could not be saved safely." }, { status: 500 });
+        synced++;
+      }
+      // Persist the cursor only after every order in this page was saved. If a
+      // quota or database error interrupts a page, the next run safely replays it;
+      // the order upsert is idempotent and avoids skipping partially saved orders.
+      if (quotaReached) break;
+      const nextCursor = result.data.orders.pageInfo.hasNextPage
+        ? result.data.orders.pageInfo.endCursor
+        : null;
+      const { error: cursorError } = await admin.from("shopify_installations")
+        .update({ order_sync_cursor: nextCursor })
+        .eq("id", installation.id);
+      if (cursorError) {
+        return NextResponse.json({ error: "Orders were saved, but the sync cursor could not be checkpointed. Retry the sync safely." }, { status: 500 });
+      }
+      if (!nextCursor) break;
+      after = nextCursor;
     }
-    // Persist the cursor only after every order in this page was saved. If a
-    // quota or database error interrupts a page, the next run safely replays it;
-    // the order upsert is idempotent and avoids skipping partially saved orders.
-    if (quotaReached) break;
-    const nextCursor = result.data.orders.pageInfo.hasNextPage
-      ? result.data.orders.pageInfo.endCursor
-      : null;
-    const { error: cursorError } = await admin.from("shopify_installations")
-      .update({ order_sync_cursor: nextCursor })
-      .eq("id", installation.id);
-    if (cursorError) {
-      return NextResponse.json({ error: "Orders were saved, but the sync cursor could not be checkpointed. Retry the sync safely." }, { status: 500 });
-    }
-    if (!nextCursor) break;
-    after = nextCursor;
+  
+    const { error: syncError } = await admin.from("shopify_installations")
+      .update({ last_order_sync_at: new Date().toISOString() })
+      .eq("tenant_id", tenantId).eq("shop_domain", shop);
+    if (syncError) return NextResponse.json({ error: "Orders were synced, but the sync timestamp could not be saved." }, { status: 500 });
+  } finally {
+    await admin.from("shopify_installations")
+      .update({ order_sync_lock_until: null })
+      .eq("id", installation.id)
+      .eq("order_sync_lock_until", lockUntil);
   }
-
-  const { error: syncError } = await admin.from("shopify_installations")
-    .update({ last_order_sync_at: new Date().toISOString() })
-    .eq("tenant_id", tenantId).eq("shop_domain", shop);
-  if (syncError) return NextResponse.json({ error: "Orders were synced, but the sync timestamp could not be saved." }, { status: 500 });
   return NextResponse.json({ synced, quotaReached }, { headers: { "Cache-Control": "no-store" } });
 }
