@@ -128,6 +128,9 @@ test("Shopify order sync checkpoints completed pages and resumes from the saved 
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
   assert.match(source, /order_sync_cursor/);
+  assert.match(source, /order_sync_lock_until/);
+  assert.match(source, /A Shopify order sync is already running/);
+  assert.match(source, /\.finally|finally \{/);
   assert.match(source, /installation\.order_sync_cursor \?\? null/);
   assert.match(source, /if \(quotaReached\) break/);
   assert.match(source, /update\(\{ order_sync_cursor: nextCursor \}\)/);
