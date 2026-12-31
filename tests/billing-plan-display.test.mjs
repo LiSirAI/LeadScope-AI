@@ -15,6 +15,7 @@ test("billing page presents the Free plan in all supported locales", async () =>
 test("paid plan cards are visible but cannot start checkout before billing is enabled", async () => {
   const page = await readFile(new URL("../app/billing/page.tsx", import.meta.url), "utf8");
   for (const plan of ['"starter","growth","scale"']) assert.ok(page.includes(plan));
+  assert.match(page, /Object\.entries\(limits\[name\]\)\.map/);
   assert.match(page, /disabled\s*>\{copy\.coming\}/);
   assert.match(page, /paid checkout is not active yet/i);
 });
