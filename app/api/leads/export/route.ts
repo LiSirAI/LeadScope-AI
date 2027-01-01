@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
   // Prevent spreadsheet formula injection while preserving ordinary text.
-  const safe = /^[\\s\\uFEFF]*[=+\\-@]/.test(text) ? "'" + text : text;
+  const safe = /^[\s\uFEFF]*[=+\-@]/.test(text) ? "'" + text : text;
   return '"' + safe.replace(/"/g, '""') + '"';
 }
 
