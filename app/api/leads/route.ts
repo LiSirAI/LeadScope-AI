@@ -96,7 +96,8 @@ export async function POST(request: NextRequest) {
         response: turnstileToken,
         remoteip: remoteIp
       }),
-      cache: "no-store"
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000)
     });
     if (verifyResponse.ok) {
       const result = await verifyResponse.json() as { success?: boolean; hostname?: string };
