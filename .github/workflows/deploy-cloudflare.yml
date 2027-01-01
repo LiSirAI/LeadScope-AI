@@ -22,6 +22,15 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       SHOPIFY_API_SECRET: ${{ secrets.SHOPIFY_API_SECRET }}
+      TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+      SHOPIFY_PARTNER_ID: ${{ secrets.SHOPIFY_PARTNER_ID }}
+      SHOPIFY_PARTNER_API_TOKEN: ${{ secrets.SHOPIFY_PARTNER_API_TOKEN }}
+      SHOPIFY_APP_GID: ${{ secrets.SHOPIFY_APP_GID }}
+      SHOPIFY_APP_HANDLE: ${{ secrets.SHOPIFY_APP_HANDLE }}
+      SHOPIFY_PARTNER_API_VERSION: ${{ secrets.SHOPIFY_PARTNER_API_VERSION }}
+      SHOPIFY_PLAN_HANDLE_STARTER: ${{ secrets.SHOPIFY_PLAN_HANDLE_STARTER }}
+      SHOPIFY_PLAN_HANDLE_GROWTH: ${{ secrets.SHOPIFY_PLAN_HANDLE_GROWTH }}
+      SHOPIFY_PLAN_HANDLE_SCALE: ${{ secrets.SHOPIFY_PLAN_HANDLE_SCALE }}
       CLOUDFLARE_ACCOUNT_ID: 625baf572110bc3af82090164cb4bc1d
       NEXT_PUBLIC_SUPABASE_URL: https://iiqoiyoyzociltokosdw.supabase.co
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0oOKRRZ4zHZntHFSOwAmyg_Hdt88BIk
@@ -75,7 +84,7 @@ jobs:
             ai: ["OPENAI_API_KEY"],
             shopify: ["SHOPIFY_API_SECRET", "SHOPIFY_TOKEN_ENCRYPTION_KEY"],
             maintenance: ["LEADSCOPE_CRON_SECRET"],
-            shopifyPartnerBilling: ["SHOPIFY_PARTNER_API_TOKEN"]
+            shopifyPartnerBilling: ["SHOPIFY_PARTNER_ID", "SHOPIFY_PARTNER_API_TOKEN", "SHOPIFY_APP_GID", "SHOPIFY_APP_HANDLE"]
           };
           console.log("SHOPIFY_API_KEY is supplied by the non-secret Wrangler vars configuration.");
           for (const [feature, required] of Object.entries(groups)) {
@@ -185,6 +194,15 @@ jobs:
           ensure_generated_secret SHOPIFY_TOKEN_ENCRYPTION_KEY
           bind_optional_secret OPENAI_API_KEY "$OPENAI_API_KEY"
           bind_optional_secret SHOPIFY_API_SECRET "$SHOPIFY_API_SECRET"
+          bind_optional_secret TURNSTILE_SECRET_KEY "$TURNSTILE_SECRET_KEY"
+          bind_optional_secret SHOPIFY_PARTNER_ID "$SHOPIFY_PARTNER_ID"
+          bind_optional_secret SHOPIFY_PARTNER_API_TOKEN "$SHOPIFY_PARTNER_API_TOKEN"
+          bind_optional_secret SHOPIFY_APP_GID "$SHOPIFY_APP_GID"
+          bind_optional_secret SHOPIFY_APP_HANDLE "$SHOPIFY_APP_HANDLE"
+          bind_optional_secret SHOPIFY_PARTNER_API_VERSION "$SHOPIFY_PARTNER_API_VERSION"
+          bind_optional_secret SHOPIFY_PLAN_HANDLE_STARTER "$SHOPIFY_PLAN_HANDLE_STARTER"
+          bind_optional_secret SHOPIFY_PLAN_HANDLE_GROWTH "$SHOPIFY_PLAN_HANDLE_GROWTH"
+          bind_optional_secret SHOPIFY_PLAN_HANDLE_SCALE "$SHOPIFY_PLAN_HANDLE_SCALE"
 
       - name: Diagnose Cloudflare Builds GitHub integration
         shell: bash
