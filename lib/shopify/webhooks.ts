@@ -2,7 +2,11 @@ export const SHOPIFY_REQUIRED_WEBHOOK_TOPICS = [
   "ORDERS_CREATE",
   "ORDERS_UPDATED",
   "APP_UNINSTALLED",
-  "APP_SUBSCRIPTIONS_UPDATE"
+  "APP_SUBSCRIPTIONS_UPDATE",
+  // Shopify mandatory privacy webhooks: customer requests/redactions and shop redaction.
+  "CUSTOMERS_DATA_REQUEST",
+  "CUSTOMERS_REDACT",
+  "SHOP_REDACT"
 ] as const;
 
 type ShopifyWebhookTopic = typeof SHOPIFY_REQUIRED_WEBHOOK_TOPICS[number];
