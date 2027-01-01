@@ -157,7 +157,7 @@ export async function POST(request: NextRequest) {
         // Leave the delivery retryable; Shopify can retry once the sync lease expires.
         if (!cursorReset) throw new Error("Shopify order sync is active; quota recovery will retry after its lock expires.");
         const { error: receiptError } = await admin.from("shopify_webhook_events")
-          .update({ processing_status: "ignored", processed_at: new Date().toISOString(), processing_started_at: null })
+          .update({ processing_status: "ignored", processing_error_code: "quota_limit_reached", processed_at: new Date().toISOString(), processing_started_at: null })
           .eq("shop_domain", shop).eq("delivery_id", deliveryId);
         if (receiptError) throw receiptError;
         return NextResponse.json({ received: true, quotaLimitReached: true });
@@ -170,19 +170,19 @@ export async function POST(request: NextRequest) {
       // LeadScope deliberately does not fetch or persist Shopify customer PII.
     } else {
       const { error: receiptError } = await admin.from("shopify_webhook_events")
-        .update({ processing_status: "ignored", processed_at: new Date().toISOString(), processing_started_at: null })
+        .update({ processing_status: "ignored", processing_error_code: "unsupported_topic", processed_at: new Date().toISOString(), processing_started_at: null })
         .eq("shop_domain", shop).eq("delivery_id", deliveryId);
       if (receiptError) throw receiptError;
       return NextResponse.json({ received: true, ignored: true });
     }
 
     const { error: processedError } = await admin.from("shopify_webhook_events")
-      .update({ processing_status: "processed", processed_at: new Date().toISOString(), processing_started_at: null })
+      .update({ processing_status: "processed", processing_error_code: null, processed_at: new Date().toISOString(), processing_started_at: null })
       .eq("shop_domain", shop).eq("delivery_id", deliveryId);
     if (processedError) throw processedError;
     return NextResponse.json({ received: true });
   } catch {
-    await admin.from("shopify_webhook_events").update({ processing_status: "failed", processing_started_at: null })
+    await admin.from("shopify_webhook_events").update({ processing_status: "failed", processing_error_code: "processing_error", processing_started_at: null })
       .eq("shop_domain", shop).eq("delivery_id", deliveryId);
     return NextResponse.json({ error: "Webhook processing failed; Shopify can retry this delivery." }, { status: 500 });
   }
