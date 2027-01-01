@@ -90,6 +90,6 @@ test("login redirect accepts only safe same-origin next paths", async () => {
   const actions = await readFile(new URL("../app/actions.ts", import.meta.url), "utf8");
   const login = await readFile(new URL("../app/login/page.tsx", import.meta.url), "utf8");
   assert.match(login, /<input type="hidden" name="next" value=\{next \|\| ""\}/);
-  assert.match(actions, /next\.startsWith\("\/"\) && !next\.startsWith\("\/\/"\) && !next\.includes\("\\\\\\"\)/);
+  assert.ok(actions.includes('next.startsWith("/") && !next.startsWith("//") && !next.includes("\\\\")'));
   assert.match(actions, /redirect\(next\.startsWith/);
 });
