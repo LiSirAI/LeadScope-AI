@@ -43,7 +43,7 @@ test("Shopify webhook delivery claims distinguish processed duplicates from acti
   assert.match(route, /claim_shopify_webhook_delivery/);
   assert.match(route, /claim === "processed"[\s\S]*duplicate: true/);
   assert.match(route, /claim === "in_progress"[\s\S]*status: 503/);
-  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /for update/i);
   assert.match(migration, /processed/);
   assert.match(migration, /in_progress/);
 });
