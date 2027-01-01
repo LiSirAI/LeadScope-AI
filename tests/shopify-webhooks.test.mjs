@@ -7,7 +7,10 @@ test("LeadScope registers all required shop-specific Shopify lifecycle and order
     "ORDERS_CREATE",
     "ORDERS_UPDATED",
     "APP_UNINSTALLED",
-    "APP_SUBSCRIPTIONS_UPDATE"
+    "APP_SUBSCRIPTIONS_UPDATE",
+    "CUSTOMERS_DATA_REQUEST",
+    "CUSTOMERS_REDACT",
+    "SHOP_REDACT"
   ]);
 });
 
