@@ -215,3 +215,16 @@ test("Shopify quota-blocked webhook orders remain recoverable after a paid upgra
   const sync = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
   assert.ok(sync.includes("let after: string | null = installation.order_sync_cursor ?? null;"));
 });
+
+test("Shopify OAuth callback restores an expired app session before exchanging the one-time authorization code", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/callback/route.ts", import.meta.url), "utf8");
+  const sessionCheck = source.indexOf("sessionClient.auth.getUser()");
+  const tokenExchange = source.indexOf("/admin/oauth/access_token");
+  assert.ok(sessionCheck >= 0 && sessionCheck < tokenExchange, "session must be checked before consuming the Shopify authorization code");
+  assert.match(source, /searchParams.set\("next", request.nextUrl.pathname \+ request.nextUrl.search\)/);
+  const unauthenticated = source.slice(source.indexOf("if (!user)"), tokenExchange);
+  assert.match(unauthenticated, /return NextResponse.redirect\(login\)/);
+  assert.doesNotMatch(unauthenticated, /clearState\(\)/, "OAuth state cookies must survive the login redirect");
+  assert.match(source, /if \(!membership \|\| !\["owner", "admin"\]\.includes\(membership\.role\)\)/);
+});
