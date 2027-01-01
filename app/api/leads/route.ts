@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(rawBody) as Record<string, unknown>;
+    if (!body || Array.isArray(body) || typeof body !== "object") throw new Error("Invalid body");
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers });
   }
