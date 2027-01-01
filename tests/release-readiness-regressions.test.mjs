@@ -149,3 +149,12 @@ test("An active Shopify Free subscription cannot fall back to a paid workspace p
   assert.match(primaryRule, /\["starter", "growth", "scale"\]/);
   assert.doesNotMatch(primaryRule, /free/);
 });
+
+
+test("Expired Shopify workspace sessions resume the signed OAuth callback without consuming the one-time code", async () => {
+  const text = await source("../app/api/shopify/callback/route.ts");
+  const sessionCheck = text.indexOf("sessionClient.auth.getUser()");
+  const loginRedirect = text.indexOf("login.searchParams.set(\"next\", request.nextUrl.pathname + request.nextUrl.search)");
+  const tokenExchange = text.indexOf("/admin/oauth/access_token");
+  assert.ok(sessionCheck > 0 && loginRedirect > sessionCheck && tokenExchange > loginRedirect);
+});
