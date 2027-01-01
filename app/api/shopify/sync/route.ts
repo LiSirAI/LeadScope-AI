@@ -55,7 +55,10 @@ export async function POST(request: NextRequest) {
   }
   let paidPlanActive = billing?.status === "active" &&
     ["starter", "growth", "scale"].includes(billing.plan_key || "");
-  if (!paidPlanActive) {
+  // Match the database quota function exactly: an active Shopify subscription
+  // is authoritative; workspace billing is consulted only when it is absent or
+  // not active. An active Free Shopify record must not be bypassed.
+  if (!billing || billing.status !== "active") {
     const { data: workspaceBilling, error: workspaceBillingError } = await admin.from("workspace_subscriptions")
       .select("plan_key,status")
       .eq("tenant_id", tenantId)
