@@ -107,3 +107,34 @@ test("Shopify webhook rejects non-object JSON payloads after signature verificat
   const guard = text.indexOf("if (!payload || Array.isArray(payload) || typeof payload !== \"object\")");
   assert.ok(verification >= 0 && parse > verification && guard > parse);
 });
+
+test("English, German and Chinese UI dictionaries expose the same translation keys", async () => {
+  const text = await source("../lib/i18n.ts");
+  function keysFor(locale) {
+    const start = text.indexOf(locale + ": {", text.indexOf("const dictionaries"));
+    assert.ok(start >= 0, "missing " + locale + " dictionary");
+    const open = text.indexOf("{", start);
+    let depth = 0;
+    let quote = null;
+    let escaped = false;
+    let end = -1;
+    for (let i = open; i < text.length; i++) {
+      const char = text[i];
+      if (quote) {
+        if (escaped) escaped = false;
+        else if (char === "\\\\") escaped = true;
+        else if (char === quote) quote = null;
+        continue;
+      }
+      if (char === '"' || char === "'" || char === "`") { quote = char; continue; }
+      if (char === "{") depth++;
+      else if (char === "}" && --depth === 0) { end = i; break; }
+    }
+    assert.ok(end > open, "unclosed " + locale + " dictionary");
+    return [...text.slice(open + 1, end).matchAll(/(?:^|,|\\n)\\s*([A-Za-z][A-Za-z0-9_]*)\\s*:/g)].map((match) => match[1]).sort();
+  }
+  const en = keysFor("en");
+  assert.deepEqual(keysFor("de"), en);
+  assert.deepEqual(keysFor("zh"), en);
+  assert.ok(en.length >= 200, "unexpectedly small translation dictionary");
+});
