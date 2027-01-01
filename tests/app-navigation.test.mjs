@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-test("primary navigation exposes all core product areas including data sources", async () => {
+test("primary navigation exposes all core product areas including billing and data sources", async () => {
   const source = await readFile(new URL("../app/app-navigation.tsx", import.meta.url), "utf8");
-  for (const path of ['"/"', '"/leads"', '"/growth"', '"/analytics"', '"/sources"']) {
+  for (const path of ['"/"', '"/leads"', '"/growth"', '"/analytics"', '"/billing"', '"/sources"']) {
     assert.ok(source.includes(path), `Missing primary navigation route: ${path}`);
   }
+  assert.match(source, /href: "\/billing", key: "billing"/);
   assert.match(source, /href: "\/sources", key: "sources"/);
 });
 
@@ -40,7 +41,6 @@ test("merchant sources dashboard does not expose developer installation snippets
   assert.match(source, /translate\(locale,"trackingTechNotice"\)/);
 });
 
-
 test("Shopify and website source screens have complete English, German and Chinese copy", async () => {
   const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
   const sources = await readFile(new URL("../app/sources/page.tsx", import.meta.url), "utf8");
@@ -59,9 +59,7 @@ test("Shopify and website source screens have complete English, German and Chine
   assert.match(sources, /<ShopifyBillingActions[^>]*locale=\{locale\}/);
 });
 
-
 test("Growth Center does not display zero metrics or recommendations when analytics queries fail", async () => {
-  const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../app/growth/page.tsx", import.meta.url), "utf8");
   const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
   assert.match(source, /if \(!dataError\) \{/);
