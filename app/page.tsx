@@ -75,8 +75,7 @@ export default async function Home({ searchParams }: HomeProps) {
         </h1>
 
         <p className="muted">
-          Understand where visitors come from, what they do, and
-          which journeys lead to real business outcomes.
+          {translate(locale,"dashboardIntro")}
         </p>
 
         {(membershipError || tenantError) && (
