@@ -84,3 +84,13 @@ test("Marketing draft DELETE rejects null and array JSON bodies without throwing
   const text = await source("../app/api/marketing-drafts/route.ts");
   assert.match(text, /body = JSON\.parse\(bodyRead\.body\)[\s\S]*?if \(!body \|\| Array\.isArray\(body\) \|\| typeof body !== "object"\)/);
 });
+
+test("Shopify order sync enforces paid entitlement server-side before reading the store token", async () => {
+  const text = await source("../app/api/shopify/sync/route.ts");
+  const entitlement = text.indexOf("if (!paidPlanActive)");
+  const tokenRead = text.indexOf("getShopifyAccessToken(installation.id)");
+  const orderWrite = text.indexOf('rpc("upsert_shopify_order_with_quota"');
+  assert.ok(entitlement > 0 && tokenRead > entitlement && orderWrite > tokenRead);
+  assert.match(text, /code: "SHOPIFY_PAID_PLAN_REQUIRED"/);
+  assert.match(text, /billing\.status === "active"/);
+});
