@@ -8,18 +8,19 @@ Shopify App Store apps must subscribe to three app-level compliance topics: `cus
 
 ## Development-only configuration template
 
-1. Copy `shopify.app.development.toml.example` to `shopify.app.toml` in the repository root.
-2. Replace `REPLACE_WITH_SHOPIFY_DEV_DASHBOARD_CLIENT_ID` with the app's Client ID from Shopify Dev Dashboard.
-3. Replace `https://YOUR_CLOUDFLARE_WORKER_HOST` with the exact deployed HTTPS Worker URL. Do not include a trailing slash.
-4. Keep `embedded = false` and `use_legacy_install_flow = true` only for the existing controlled developer-preview flow. This is not the final public App Store configuration.
-5. From the repository root on Windows, run:
+1. Open the existing `shopify.app.toml` in the repository root; do not copy a template or create a second app configuration file.
+2. Verify that `client_id` matches the LeadScope AI app in Shopify Dev Dashboard. Keep the existing app identity; do not replace it with a new app ID.
+3. Verify that `application_url` and `auth.redirect_urls` match the currently deployed HTTPS Worker URL and OAuth callback. Do not include a trailing slash in the host.
+4. Confirm that `[webhooks]` retains API version `2026-10` and the `[[webhooks.subscriptions]]` entry with all three `compliance_topics` pointing to `/api/shopify/webhooks`.
+5. Keep `embedded = false` and `use_legacy_install_flow = true` only for the existing controlled developer-preview flow. This is not the final public App Store configuration.
+6. From the repository root on Windows, run:
 
 ```powershell
 shopify app config link
 shopify app deploy
 ```
 
-If `shopify app config link` asks which app to link, choose the existing LeadScope AI development app. Review the diff/confirmation Shopify CLI shows before deploying.
+If `shopify app config link` asks which app to link, choose the existing LeadScope AI development app. Review the diff/confirmation Shopify CLI shows before deploying. Do not accept a newly generated configuration that changes the existing app identity or drops the compliance topics.
 
 ## What this deploys
 
@@ -28,7 +29,7 @@ If `shopify app config link` asks which app to link, choose the existing LeadSco
 - The current minimal `read_orders` scope.
 - The current developer-preview OAuth callback.
 
-The app's existing OAuth callback continues to register shop-specific `orders/create`, `orders/updated` and `app/uninstalled` subscriptions. The configuration template above deliberately adds only the app-level compliance topics to avoid registering duplicate order events.
+The app's existing OAuth callback continues to register shop-specific `orders/create`, `orders/updated` and `app/uninstalled` subscriptions. The existing root configuration declares the app-level compliance topics separately. Do not add `customers/data_request`, `customers/redact` or `shop/redact` to `lib/shopify/webhooks.ts`: Shopify does not support creating compliance subscriptions through shop-specific Admin GraphQL mutations.
 
 ## Verify after deploy
 
