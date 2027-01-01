@@ -21,6 +21,14 @@ export async function GET(request: NextRequest) {
   if (!getRuntimeSecret("SUPABASE_SERVICE_ROLE_KEY")) return NextResponse.json({ error: "Shopify billing storage is not configured." }, { status: 503 });
 
   const admin = createAdminClient();
+  // Verify the store is still actively installed before returning even a
+  // recently cached subscription. Uninstall events must not leave a stale
+  // paid-plan display available during the cache window.
+  const { data: installation, error: installationError } = await admin.from("shopify_installations")
+    .select("shopify_shop_gid").eq("tenant_id", tenantId).eq("shop_domain", shop).eq("status", "active").maybeSingle();
+  if (installationError) return NextResponse.json({ error: "Shopify installation status could not be verified." }, { status: 503 });
+  if (!installation?.shopify_shop_gid) return NextResponse.json({ error: "Shopify store identity is missing. Reconnect the store." }, { status: 503 });
+
   const { data: cached } = await admin.from("shopify_billing_subscriptions")
     .select("plan_key,plan_handle,status,billing_period,current_period_end,trial_ends_at,cancel_at_end_of_cycle,updated_at")
     .eq("tenant_id", tenantId).eq("shop_domain", shop).maybeSingle();
@@ -38,9 +46,6 @@ export async function GET(request: NextRequest) {
       cached: true
     }, { headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
   }
-  const { data: installation } = await admin.from("shopify_installations")
-    .select("shopify_shop_gid").eq("tenant_id", tenantId).eq("shop_domain", shop).eq("status", "active").maybeSingle();
-  if (!installation?.shopify_shop_gid) return NextResponse.json({ error: "Shopify store identity is missing. Reconnect the store." }, { status: 503 });
 
   let active;
   try { active = await fetchShopifyAppPricingSubscription(installation.shopify_shop_gid); }
