@@ -130,3 +130,11 @@ test("Growth Center prefers a local recovery copy over stale cloud content after
   assert.match(source, /const localIds = new Set\(local\.map\(\(draft\) => draft\.id\)\)/);
   assert.match(source, /\[\.\.\.local, \.\.\.cloud\.filter\(\(draft\) => !localIds\.has\(draft\.id\)\)\]/);
 });
+
+
+test("AI marketing API rejects unsupported platform values instead of silently filtering them", async () => {
+  const source = await readFile(new URL("../app/api/ai/marketing-content/route.ts", import.meta.url), "utf8");
+  assert.match(source, /platformsInputValid/);
+  assert.match(source, /One or more selected platforms are not supported/);
+  assert.match(source, /allowedPlatforms\.includes/);
+});
