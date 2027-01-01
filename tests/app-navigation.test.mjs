@@ -71,3 +71,10 @@ test("Growth Center does not display zero metrics or recommendations when analyt
   assert.match(source, /growthDataUnavailable/);
   assert.equal((dictionary.match(/growthDataUnavailable:"/g) || []).length, 3);
 });
+
+test("Dashboard introduction is localized in English, German and Chinese", async () => {
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
+  assert.match(page, /translate\(locale,"dashboardIntro"\)/);
+  assert.equal((dictionary.match(/dashboardIntro:"/g) || []).length, 3);
+});
