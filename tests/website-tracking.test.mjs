@@ -17,3 +17,11 @@ test("website tracker records outbound link and form intent without collecting f
   assert.match(source, /if \(!started/);
   assert.doesNotMatch(source, /new FormData\(/);
 });
+
+
+test("public tracking endpoints reject null and array JSON bodies before property access", async () => {
+  const track = await readFile(new URL("../app/api/track/route.ts", import.meta.url), "utf8");
+  const withdraw = await readFile(new URL("../app/api/track/withdraw/route.ts", import.meta.url), "utf8");
+  assert.match(track, /payload = JSON\.parse\(raw\)[\s\S]*?if \(!payload \|\| Array\.isArray\(payload\) \|\| typeof payload !== "object"\)/);
+  assert.match(withdraw, /body = JSON\.parse\(rawBody\)[\s\S]*?if \(!body \|\| Array\.isArray\(body\) \|\| typeof body !== "object"\)/);
+});
