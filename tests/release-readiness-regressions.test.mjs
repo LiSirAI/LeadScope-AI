@@ -158,3 +158,10 @@ test("Expired Shopify workspace sessions resume the signed OAuth callback withou
   const tokenExchange = text.indexOf("/admin/oauth/access_token");
   assert.ok(sessionCheck > 0 && loginRedirect > sessionCheck && tokenExchange > loginRedirect);
 });
+
+
+test("CSV export neutralizes formula markers even when preceded by whitespace or BOM", async () => {
+  const text = await source("../app/api/leads/export/route.ts");
+  assert.match(text, /const safe = \/\^\[\\\\s\\\\uFEFF\]\*\[=\+\\\\-@\]\/\.test\(text\)/);
+  assert.match(text, /const safe = .*\? "'" \+ text : text/);
+});
