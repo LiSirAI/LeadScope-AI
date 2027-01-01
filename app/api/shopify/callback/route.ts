@@ -43,6 +43,24 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Shopify authorization could not be verified." }, { status: 401 });
   }
 
+  // Confirm the initiating workspace session before exchanging Shopify's
+  // one-time authorization code. If the browser session expired while the
+  // merchant approved the app, preserve the callback URL and OAuth state so
+  // sign-in can resume this callback without consuming the code first.
+  const sessionClient = await createClient();
+  const { data: { user } } = await sessionClient.auth.getUser();
+  if (!user) {
+    const login = new URL("/login", request.url);
+    login.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+    return NextResponse.redirect(login);
+  }
+  const { data: membership } = await sessionClient.from("tenant_members").select("role")
+    .eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
+  if (!membership || !["owner", "admin"].includes(membership.role)) {
+    clearState();
+    return NextResponse.json({ error: "Workspace authorization expired. Start the Shopify connection again." }, { status: 403 });
+  }
+
   // New Shopify apps must use expiring offline access tokens. The refresh
   // token is rotated on every refresh and must be stored encrypted alongside
   // the access token.
@@ -117,19 +135,6 @@ export async function GET(request: NextRequest) {
   if (!/^gid:\/\/shopify\/Shop\//.test(shopifyShopGid) || storeHandle !== shop.replace(/\.myshopify\.com$/i, "")) {
     clearState();
     return NextResponse.json({ error: "Shopify store identity did not match the authorized domain." }, { status: 502 });
-  }
-
-  const sessionClient = await createClient();
-  const { data: { user } } = await sessionClient.auth.getUser();
-  if (!user) {
-    clearState();
-    return NextResponse.redirect(new URL("/login", siteUrl));
-  }
-  const { data: membership } = await sessionClient.from("tenant_members").select("role")
-    .eq("tenant_id", tenantId).eq("user_id", user.id).maybeSingle();
-  if (!membership || !["owner", "admin"].includes(membership.role)) {
-    clearState();
-    return NextResponse.json({ error: "Workspace authorization expired. Start the Shopify connection again." }, { status: 403 });
   }
 
   try {
