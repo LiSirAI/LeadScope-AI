@@ -228,3 +228,16 @@ test("Shopify OAuth callback restores an expired app session before exchanging t
   assert.doesNotMatch(unauthenticated, /clearState\(\)/, "OAuth state cookies must survive the login redirect");
   assert.match(source, /if \(!membership \|\| !\["owner", "admin"\]\.includes\(membership\.role\)\)/);
 });
+
+
+test("Shopify webhook failures persist allowlisted diagnostic codes without raw error details", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/webhooks/route.ts", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../supabase/migrations/20270101080000_shopify_webhook_failure_codes.sql", import.meta.url), "utf8");
+  assert.match(source, /processing_error_code: "processing_error"/);
+  assert.match(source, /processing_error_code: "quota_limit_reached"/);
+  assert.match(source, /processing_error_code: "unsupported_topic"/);
+  assert.match(source, /processing_error_code: null/);
+  assert.match(migration, /processing_error_code in \([\s\S]*'processing_error'[\s\S]*'quota_limit_reached'[\s\S]*'unsupported_topic'/);
+  assert.doesNotMatch(source, /processing_error_code:\s*(?:error\.message|rawBody|JSON\.stringify)/);
+});
