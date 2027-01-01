@@ -241,3 +241,12 @@ test("Shopify webhook failures persist allowlisted diagnostic codes without raw 
   assert.match(migration, /processing_error_code in \([\s\S]*'processing_error'[\s\S]*'quota_limit_reached'[\s\S]*'unsupported_topic'/);
   assert.doesNotMatch(source, /processing_error_code:\s*(?:error\.message|rawBody|JSON\.stringify)/);
 });
+
+
+test("health diagnostics expose Turnstile secret presence without exposing its value", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/health/route.ts", import.meta.url), "utf8");
+  assert.match(source, /turnstileSecretConfigured/);
+  assert.match(source, /getRuntimeSecret\("TURNSTILE_SECRET_KEY"\)/);
+  assert.doesNotMatch(source, /turnstileSecretConfigured\\s*:\\s*getRuntimeSecret/);
+});
