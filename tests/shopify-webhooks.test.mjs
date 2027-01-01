@@ -23,7 +23,7 @@ test("Shopify order-only includeFields are not sent to lifecycle webhook topics"
   const source = await readFile(new URL("../lib/shopify/webhooks.ts", import.meta.url), "utf8");
   assert.match(source, /topic === "ORDERS_CREATE" \|\| topic === "ORDERS_UPDATED"[\s\S]*?includeFields:/);
   assert.match(source, /includeFields:[\s\S]*?currency/);
-  assert.match(source, /: \\{\\}\\s*\\)/);
+  assert.ok(source.includes(": {})"), "lifecycle topics must omit order-only includeFields");
 });
 
 test("Webhook order payload allowlist excludes customer personal data", async () => {
