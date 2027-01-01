@@ -39,14 +39,17 @@ export async function POST(request: NextRequest) {
   const features = typeof body.features === "string" ? body.features.trim() : "";
   const offer = typeof body.offer === "string" ? body.offer.trim() : "";
   const tone = typeof body.tone === "string" ? body.tone.trim() : "Clear and persuasive";
-  const allowedPlatforms = ["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"];
-  const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms.filter((item): item is string => typeof item === "string" && allowedPlatforms.includes(item)))] : allowedPlatforms;
+  const allowedPlatforms = ["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"] as const;
+  const platformsInputValid = body.platforms === undefined || (Array.isArray(body.platforms) && body.platforms.every((item) => typeof item === "string" && allowedPlatforms.includes(item as typeof allowedPlatforms[number])));
+  const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms as string[])] : [...allowedPlatforms];
   const language = body.language === "de" || body.language === "zh" ? body.language : "en";
 
   if (!UUID.test(workspaceId) || !type || productName.length < 2 || productName.length > 120 ||
       audience.length > 240 || features.length > 1200 || offer.length > 300 || tone.length > 80) {
     return NextResponse.json({ error: "Check the workspace, content type and input lengths." }, { status: 400 });
   }
+
+  if (!platformsInputValid) return NextResponse.json({ error: "One or more selected platforms are not supported." }, { status: 400 });
 
   if ((type === "social" || type === "traffic") && platforms.length === 0) {
     return NextResponse.json({ error: "Select at least one platform for this plan." }, { status: 400 });

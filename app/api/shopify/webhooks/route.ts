@@ -44,7 +44,6 @@ export async function POST(request: NextRequest) {
   try {
     payload = JSON.parse(rawBody) as Record<string, unknown>;
     if (!payload || Array.isArray(payload) || typeof payload !== "object") throw new Error("Invalid payload");
-    if (!payload || Array.isArray(payload) || typeof payload !== "object") throw new Error("Invalid object");
   } catch {
     return NextResponse.json({ error: "Invalid webhook payload." }, { status: 400 });
   }
