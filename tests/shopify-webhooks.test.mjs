@@ -248,5 +248,5 @@ test("health diagnostics expose Turnstile secret presence without exposing its v
   const source = await readFile(new URL("../app/api/health/route.ts", import.meta.url), "utf8");
   assert.match(source, /turnstileSecretConfigured/);
   assert.match(source, /getRuntimeSecret\("TURNSTILE_SECRET_KEY"\)/);
-  assert.doesNotMatch(source, /turnstileSecretConfigured\\s*:\\s*getRuntimeSecret/);
+  assert.doesNotMatch(source, /turnstileSecretConfigured\s*:\s*getRuntimeSecret/);
 });
