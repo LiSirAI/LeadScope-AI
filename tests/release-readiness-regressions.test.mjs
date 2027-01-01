@@ -138,3 +138,14 @@ test("English, German and Chinese UI dictionaries expose the same translation ke
   assert.deepEqual(keysFor("zh"), en);
   assert.ok(en.length >= 200, "unexpectedly small translation dictionary");
 });
+
+test("An active Shopify Free subscription cannot fall back to a paid workspace plan", async () => {
+  const text = await source("../app/api/shopify/sync/route.ts");
+  const billingStart = text.indexOf("let paidPlanActive = billing?.status === \"active\"");
+  const fallbackStart = text.indexOf("if (!billing || billing.status !== \"active\")");
+  const denial = text.indexOf("if (!paidPlanActive)");
+  assert.ok(billingStart >= 0 && fallbackStart > billingStart && denial > fallbackStart);
+  const primaryRule = text.slice(billingStart, fallbackStart);
+  assert.match(primaryRule, /\["starter", "growth", "scale"\]/);
+  assert.doesNotMatch(primaryRule, /free/);
+});
