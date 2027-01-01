@@ -50,6 +50,7 @@ test("Public lead capture reads server secrets from Cloudflare runtime bindings"
   assert.match(source, /getRuntimeSecret\("TURNSTILE_SECRET_KEY"\)/);
   assert.match(source, /getRuntimeSecret\("LEADSCOPE_RATE_LIMIT_SECRET"\)/);
   assert.doesNotMatch(source, /process\.env\.(?:SUPABASE_SERVICE_ROLE_KEY|TURNSTILE_SECRET_KEY|LEADSCOPE_RATE_LIMIT_SECRET)/);
+  assert.match(source, /signal: AbortSignal\.timeout\(8000\)/, "Turnstile verification must have a bounded network timeout");
 });
 
 test("Shopify order sync reads the Supabase service key from Cloudflare runtime bindings", async () => {
