@@ -90,7 +90,11 @@ export async function ensureShopifyWebhookSubscriptions(args: {
             topic,
             webhookSubscription: {
               uri: endpoint,
-              includeFields: ["id", "name", "created_at", "updated_at", "financial_status", "total_price", "currency"]
+              // Order resource fields are valid for order topics only. Other
+              // lifecycle topics use their default Shopify payload shape.
+              ...(topic === "ORDERS_CREATE" || topic === "ORDERS_UPDATED"
+                ? { includeFields: ["id", "name", "created_at", "updated_at", "financial_status", "total_price", "currency"] }
+                : {})
             }
           }
         }),
