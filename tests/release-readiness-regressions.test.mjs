@@ -92,5 +92,5 @@ test("Shopify order sync enforces paid entitlement server-side before reading th
   const orderWrite = text.indexOf('rpc("upsert_shopify_order_with_quota"');
   assert.ok(entitlement > 0 && tokenRead > entitlement && orderWrite > tokenRead);
   assert.match(text, /code: "SHOPIFY_PAID_PLAN_REQUIRED"/);
-  assert.match(text, /billing\.status === "active"/);
+  assert.match(text, /billing\?\.status === "active"/);
 });
