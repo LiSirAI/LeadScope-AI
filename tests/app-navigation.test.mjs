@@ -93,3 +93,21 @@ test("login redirect accepts only safe same-origin next paths", async () => {
   assert.ok(actions.includes('next.startsWith("/") && !next.startsWith("//") && !next.includes("\\\\")'));
   assert.match(actions, /redirect\(next\.startsWith/);
 });
+
+test("global route loading state is accessible and does not imply empty workspace data", async () => {
+  const source = await readFile(new URL("../app/loading.tsx", import.meta.url), "utf8");
+  assert.match(source, /aria-busy="true"/);
+  assert.match(source, /role="status"/);
+  assert.match(source, /aria-live="polite"/);
+  assert.match(source, /Loading your workspace/);
+  assert.match(source, /Please wait while your workspace data is prepared/);
+});
+
+test("global route error boundary offers a retry and safe support reference", async () => {
+  const source = await readFile(new URL("../app/error.tsx", import.meta.url), "utf8");
+  assert.match(source, /"use client"/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /onClick=\{\(\) => reset\(\)\}/);
+  assert.match(source, /error\.digest/);
+  assert.match(source, /Your workspace data has not been changed by this error/);
+});
