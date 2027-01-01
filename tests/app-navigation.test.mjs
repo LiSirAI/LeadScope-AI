@@ -93,3 +93,13 @@ test("login redirect accepts only safe same-origin next paths", async () => {
   assert.ok(actions.includes('next.startsWith("/") && !next.startsWith("//") && !next.includes("\\\\")'));
   assert.match(actions, /redirect\(next\.startsWith/);
 });
+
+test("Leads page uses translated copy for primary content, filters, empty and recovery states", async () => {
+  const page = await readFile(new URL("../app/leads/page.tsx", import.meta.url), "utf8");
+  const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
+  const keys = ["leadsIntro", "noWorkspaceLeads", "phaseCrm", "leadCreated", "leadUpdated", "noteSaved", "leadErased", "leadStatus", "allPriorities", "pipelineTotalsNote", "pipelineLoadError", "totalLeads", "noLeadsYet", "noLeadsHint", "matchingRecords", "unnamedLead", "noContactDetails", "unknownSource", "createdLabel", "confirmEraseLead"];
+  for (const key of keys) {
+    assert.ok(page.includes(`translate(locale,"${key}")`), `Leads page does not use ${key}`);
+    assert.equal((dictionary.match(new RegExp("\\b" + key + ':"', "g")) || []).length, 3, `Expected three translations for ${key}`);
+  }
+});
