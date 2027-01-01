@@ -76,3 +76,12 @@ test("Dashboard introduction is localized in English, German and Chinese", async
   assert.match(page, /translate\(locale,"dashboardIntro"\)/);
   assert.equal((dictionary.match(/dashboardIntro:"/g) || []).length, 3);
 });
+
+test("login page localizes all primary authentication copy in English, German and Chinese", async () => {
+  const page = await readFile(new URL("../app/login/page.tsx", import.meta.url), "utf8");
+  const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
+  for (const key of ["welcome", "loginIntro", "forgotPasswordLabel", "newHereLabel", "createAccount"]) {
+    assert.ok(page.includes(`translate(locale,"${key}")`) || page.includes(`translate(locale, "${key}")`), `Login page does not use ${key}`);
+    assert.equal((dictionary.match(new RegExp("\\b" + key + ':"', "g")) || []).length, 3, `Expected three translations for ${key}`);
+  }
+});
