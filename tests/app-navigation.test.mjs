@@ -111,3 +111,15 @@ test("global route error boundary offers a retry and safe support reference", as
   assert.match(source, /error\.digest/);
   assert.match(source, /Your workspace data has not been changed by this error/);
 });
+
+
+test("Leads page translation keys exist in English, German and Chinese dictionaries", async () => {
+  const page = await readFile(new URL("../app/leads/page.tsx", import.meta.url), "utf8");
+  const dictionary = await readFile(new URL("../lib/i18n.ts", import.meta.url), "utf8");
+  const keys = [...new Set([...page.matchAll(/translate\\(locale,\\s*"([^"]+)"\\)/g)].map((match) => match[1]))];
+  assert.ok(keys.length > 0, "Leads page should use translation keys");
+  for (const key of keys) {
+    const matches = dictionary.match(new RegExp("\\b" + key + "\\s*:", "g")) ?? [];
+    assert.ok(matches.length >= 3, `Missing locale translation for ${key}: expected en/de/zh entries`);
+  }
+});
