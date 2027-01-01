@@ -160,8 +160,9 @@ test("Expired Shopify workspace sessions resume the signed OAuth callback withou
 });
 
 
+
+
 test("CSV export neutralizes formula markers even when preceded by whitespace or BOM", async () => {
   const text = await source("../app/api/leads/export/route.ts");
-  assert.match(text, /const safe = \/\^\[\\\\s\\\\uFEFF\]\*\[=\+\\\\-@\]\/\.test\(text\)/);
-  assert.match(text, /const safe = .*\? "'" \+ text : text/);
+  assert.ok(text.includes(String.raw`const safe = /^[\s\uFEFF]*[=+\-@]/.test(text) ? "'" + text : text;`));
 });
