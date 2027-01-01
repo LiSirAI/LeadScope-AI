@@ -199,3 +199,16 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 
 .growth-draft-editor{display:block;width:100%;min-height:360px;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#07111e;color:#e5edf8;font:inherit;line-height:1.65;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
 .growth-draft-editor:focus{outline:2px solid var(--accent,#78a6ff);outline-offset:2px}
+
+/* iPhone touch and form ergonomics for the Growth Studio */
+@media(max-width:600px){
+  .growth-studio-types{gap:8px}
+  .growth-studio-types button{min-height:44px;flex:1 1 auto}
+  .growth-studio-form input,.growth-studio-form textarea,.growth-draft-editor{font-size:16px}
+  .growth-generated-output{padding:12px}
+  .growth-generated-output>.section-heading{align-items:flex-start;flex-direction:column;gap:10px}
+  .growth-generated-output>.section-heading>.growth-studio-types{width:100%}
+  .growth-generated-output>.section-heading>.growth-studio-types button{flex:1 1 30%}
+  .growth-draft-editor{min-height:300px}
+  .growth-saved-draft .growth-studio-types button{min-height:44px}
+}
