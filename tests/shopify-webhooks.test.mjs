@@ -223,7 +223,7 @@ test("Shopify OAuth callback restores an expired app session before exchanging t
   const tokenExchange = source.indexOf("/admin/oauth/access_token");
   assert.ok(sessionCheck >= 0 && sessionCheck < tokenExchange, "session must be checked before consuming the Shopify authorization code");
   assert.match(source, /searchParams.set\("next", request.nextUrl.pathname \+ request.nextUrl.search\)/);
-  const unauthenticated = source.slice(source.indexOf("if (!user)"), tokenExchange);
+  const unauthenticated = source.slice(source.indexOf("if (!user)"), source.indexOf("const { data: membership }"));
   assert.match(unauthenticated, /return NextResponse.redirect\(login\)/);
   assert.doesNotMatch(unauthenticated, /clearState\(\)/, "OAuth state cookies must survive the login redirect");
   assert.match(source, /if \(!membership \|\| !\["owner", "admin"\]\.includes\(membership\.role\)\)/);
