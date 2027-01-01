@@ -212,3 +212,8 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
   .growth-draft-editor{min-height:300px}
   .growth-saved-draft .growth-studio-types button{min-height:44px}
 }
+
+.loading-placeholder{height:18px;width:62%;margin:12px 0;border-radius:8px;background:linear-gradient(90deg,#1b2a3d 25%,#263b53 50%,#1b2a3d 75%);background-size:200% 100%;animation:leadscope-loading-shimmer 1.5s ease-in-out infinite}
+.loading-placeholder-short{width:38%}.loading-placeholder-wide{width:86%;height:72px;margin-top:22px}
+@keyframes leadscope-loading-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.loading-placeholder{animation:none;background:#1b2a3d}}
