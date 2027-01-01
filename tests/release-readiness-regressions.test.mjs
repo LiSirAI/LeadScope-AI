@@ -122,7 +122,7 @@ test("English, German and Chinese UI dictionaries expose the same translation ke
       const char = text[i];
       if (quote) {
         if (escaped) escaped = false;
-        else if (char === "\\\\") escaped = true;
+        else if (char === "\\") escaped = true;
         else if (char === quote) quote = null;
         continue;
       }
@@ -131,7 +131,7 @@ test("English, German and Chinese UI dictionaries expose the same translation ke
       else if (char === "}" && --depth === 0) { end = i; break; }
     }
     assert.ok(end > open, "unclosed " + locale + " dictionary");
-    return [...text.slice(open + 1, end).matchAll(/(?:^|,|\\n)\\s*([A-Za-z][A-Za-z0-9_]*)\\s*:/g)].map((match) => match[1]).sort();
+    return [...text.slice(open + 1, end).matchAll(/(?:^|,|\n)\s*([A-Za-z][A-Za-z0-9_]*)\s*:/g)].map((match) => match[1]).sort();
   }
   const en = keysFor("en");
   assert.deepEqual(keysFor("de"), en);
