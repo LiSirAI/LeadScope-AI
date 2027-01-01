@@ -69,6 +69,9 @@ export async function POST(request: NextRequest) {
   let payload: TrackPayload;
   try {
     payload = JSON.parse(raw) as TrackPayload;
+    if (!payload || Array.isArray(payload) || typeof payload !== "object") {
+      return NextResponse.json({ error: "Invalid tracking payload" }, { status: 400, headers });
+    }
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers });
   }
