@@ -49,6 +49,9 @@ export async function POST(request: NextRequest) {
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(rawBody) as Record<string, unknown>;
+    if (!body || Array.isArray(body) || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid consent withdrawal request" }, { status: 400, headers });
+    }
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400, headers });
   }
