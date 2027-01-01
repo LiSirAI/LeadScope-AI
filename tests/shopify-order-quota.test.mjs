@@ -65,3 +65,11 @@ test("Lead CRM and marketing drafts RLS policies enforce workspace membership an
   assert.match(draftMigration, /created_by = \(select auth\.uid\(\)\)/);
   assert.match(draftMigration, /tm\.tenant_id = marketing_content_drafts\.tenant_id[\s\S]*tm\.user_id = \(select auth\.uid\(\)\)/);
 });
+
+
+test("Workspace administrators cannot promote, demote or remove owner memberships through member-management RLS", async () => {
+  const migration = await readFile(new URL("../supabase/phase9_commercial_shopify_team.sql", import.meta.url), "utf8");
+  assert.match(migration, /create policy "workspace admins update non-owner members"[\s\S]*using \(role <> 'owner' and private\.is_workspace_admin\(tenant_id\)\)[\s\S]*with check \(role <> 'owner' and private\.is_workspace_admin\(tenant_id\)\)/i);
+  assert.match(migration, /create policy "workspace admins remove non-owner members"[\s\S]*using \(role <> 'owner' and private\.is_workspace_admin\(tenant_id\)\)/i);
+  assert.match(migration, /create or replace function private\.is_workspace_admin[\s\S]*auth\.uid\(\) is not null[\s\S]*role in \('owner','admin'\)/i);
+});
