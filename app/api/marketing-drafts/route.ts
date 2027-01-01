@@ -87,7 +87,12 @@ export async function DELETE(request: NextRequest) {
   const bodyRead = await readLimitedBody(request, 2_000);
   if (!bodyRead.ok) return NextResponse.json({ error: "Delete request could not be read." }, { status: 400 });
   let body: { id?: unknown };
-  try { body = JSON.parse(bodyRead.body) as { id?: unknown }; } catch { return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 }); }
+  try {
+    body = JSON.parse(bodyRead.body) as { id?: unknown };
+    if (!body || Array.isArray(body) || typeof body !== "object") throw new Error("Invalid body");
+  } catch {
+    return NextResponse.json({ error: "A valid JSON request is required." }, { status: 400 });
+  }
   const id = typeof body.id === "string" ? body.id : "";
   if (!UUID.test(id)) return NextResponse.json({ error: "A valid draft ID is required." }, { status: 400 });
   const { error } = await access.supabase.from("marketing_content_drafts").delete()
