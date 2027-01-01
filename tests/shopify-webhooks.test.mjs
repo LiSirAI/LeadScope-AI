@@ -250,3 +250,13 @@ test("health diagnostics expose Turnstile secret presence without exposing its v
   assert.match(source, /getRuntimeSecret\("TURNSTILE_SECRET_KEY"\)/);
   assert.doesNotMatch(source, /turnstileSecretConfigured\s*:\s*getRuntimeSecret/);
 });
+
+
+test("deployment health verification warns when Turnstile or Shopify Partner billing configuration is missing", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/deploy-cloudflare.yml", import.meta.url), "utf8");
+  for (const key of ["turnstileSecretConfigured", "shopifyPartnerIdConfigured", "shopifyPartnerApiTokenConfigured", "shopifyAppGidConfigured", "shopifyAppHandleConfigured"]) {
+    assert.match(source, new RegExp(key));
+  }
+  assert.match(source, /Feature configuration missing:/);
+});
