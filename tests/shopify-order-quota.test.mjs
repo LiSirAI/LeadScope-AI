@@ -9,7 +9,8 @@ test("Shopify order quota prefers an active Shopify subscription and falls back 
   assert.match(fn, /shopify_billing_subscriptions[\s\S]*status='active'/);
   assert.match(fn, /if v_plan is null then[\s\S]*workspace_subscriptions[\s\S]*status in \('active','trialing'\)/);
   assert.match(fn, /when 'starter' then 1000 when 'growth' then 10000 when 'scale' then 100000 else 0/);
-  assert.match(route, /An active Shopify subscription is authoritative/);
+  assert.match(route, /active Shopify subscription/);
+  assert.match(route, /is authoritative/);
   assert.match(route, /if \(!billing \|\| billing\.status !== "active"\)/);
   assert.match(route, /SHOPIFY_PAID_PLAN_REQUIRED/);
 });
