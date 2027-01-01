@@ -79,3 +79,8 @@ test("AI content generation validates workspace membership and refunds quota whe
   assert.ok(membership >= 0 && reserve > membership && cooldown > reserve);
   assert.match(text, /if \(!slotAvailable\)[\s\S]*?refundUsage\(\)/);
 });
+
+test("Marketing draft DELETE rejects null and array JSON bodies without throwing", async () => {
+  const text = await source("../app/api/marketing-drafts/route.ts");
+  assert.match(text, /body = JSON\.parse\(bodyRead\.body\)[\s\S]*?if \(!body \|\| Array\.isArray\(body\) \|\| typeof body !== "object"\)/);
+});
