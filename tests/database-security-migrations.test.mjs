@@ -12,3 +12,10 @@ test("client roles cannot create triggers or foreign-key references on protected
   assert.match(migration, /ARRAY\['anon', 'authenticated'\]/);
   assert.match(migration, /ARRAY\['REFERENCES', 'TRIGGER'\]/);
 });
+
+test("internal subscription trigger function is not executable by client roles", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20270101124000_revoke_unused_client_table_privileges.sql", import.meta.url), "utf8");
+  assert.match(migration, /REVOKE EXECUTE ON FUNCTION public\.touch_workspace_subscription_updated_at\(\) FROM PUBLIC, anon, authenticated/);
+  assert.match(migration, /has_function_privilege\('anon', 'public\.touch_workspace_subscription_updated_at\(\)', 'EXECUTE'\)/);
+  assert.match(migration, /has_function_privilege\('authenticated', 'public\.touch_workspace_subscription_updated_at\(\)', 'EXECUTE'\)/);
+});
