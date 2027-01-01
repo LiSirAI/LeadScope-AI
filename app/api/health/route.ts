@@ -56,6 +56,7 @@ export async function GET() {
         supabaseAdminServiceRoleConfigured,
         rateLimitSecretConfigured,
         openAIKeyConfigured,
+        turnstileSecretConfigured,
         shopifyApiKeyConfigured,
         shopifyApiSecretConfigured,
         shopifyTokenEncryptionKeyConfigured,
