@@ -47,3 +47,20 @@ test("Shopify webhook delivery claims distinguish processed duplicates from acti
   assert.match(migration, /processed/);
   assert.match(migration, /in_progress/);
 });
+
+
+test("Lead CRM and marketing drafts RLS policies enforce workspace membership and linked-record tenant consistency", async () => {
+  const leadMigration = await readFile(new URL("../supabase/phase5_lead_crm.sql", import.meta.url), "utf8");
+  const draftMigration = await readFile(new URL("../supabase/migrations/20261231062000_marketing_content_drafts.sql", import.meta.url), "utf8");
+  assert.match(leadMigration, /enable row level security/i);
+  assert.match(leadMigration, /public\.is_tenant_member\(tenant_id\)/);
+  assert.match(leadMigration, /author_user_id = auth\.uid\(\)/);
+  assert.match(leadMigration, /l\.id = lead_id and l\.tenant_id = lead_notes\.tenant_id/);
+  assert.match(leadMigration, /tm\.role in \('owner', 'admin', 'sales'\)/);
+  assert.match(draftMigration, /enable row level security/i);
+  for (const policy of ["marketing_drafts_select_member", "marketing_drafts_insert_member", "marketing_drafts_update_member", "marketing_drafts_delete_member"]) {
+    assert.ok(draftMigration.includes(policy), `Missing workspace-scoped draft policy: ${policy}`);
+  }
+  assert.match(draftMigration, /created_by = \(select auth\.uid\(\)\)/);
+  assert.match(draftMigration, /tm\.tenant_id = marketing_content_drafts\.tenant_id[\s\S]*tm\.user_id = \(select auth\.uid\(\)\)/);
+});
