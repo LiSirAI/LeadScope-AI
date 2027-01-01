@@ -200,3 +200,18 @@ test("Shopify webhook receipts are claimed before side effects and completed onl
   assert.match(source, /if \(claim === "in_progress"\)/);
   assert.match(source, /processing_status: "failed"/);
 });
+
+test("Shopify quota-blocked webhook orders remain recoverable after a paid upgrade", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../app/api/shopify/webhooks/route.ts", import.meta.url), "utf8");
+  const quota = source.slice(source.indexOf('if (error?.code === "54000")'), source.indexOf('if (error) throw new Error("Shopify order could not be saved or its quota checked safely.")'));
+  const cursorReset = quota.indexOf('.update({ order_sync_cursor: null })');
+  const ignoredReceipt = quota.indexOf('processing_status: "ignored"');
+  assert.ok(cursorReset >= 0 && ignoredReceipt > cursorReset);
+  assert.ok(quota.includes("if (cursorError) throw cursorError;"));
+  assert.match(quota, /order_sync_lock_until\.is\.null,order_sync_lock_until\.lt/);
+  assert.match(quota, /if \(!cursorReset\) throw new Error/);
+  assert.match(quota, /quotaLimitReached: true/);
+  const sync = await readFile(new URL("../app/api/shopify/sync/route.ts", import.meta.url), "utf8");
+  assert.ok(sync.includes("let after: string | null = installation.order_sync_cursor ?? null;"));
+});
