@@ -1,6 +1,15 @@
 -- Allow quota-blocked Shopify order deliveries to be reclaimed after a paid-plan upgrade.
 -- Other ignored deliveries (for example unsupported topics) remain terminal.
 
+-- Before processing_error_code was introduced, supported order topics could only
+-- be marked ignored by the zero-quota path. Backfill those legacy receipts so
+-- existing orders can also be replayed after billing is enabled.
+update public.shopify_webhook_events
+set processing_error_code = 'quota_limit_reached'
+where processing_status = 'ignored'
+  and processing_error_code is null
+  and topic in ('orders/create', 'orders/updated');
+
 create or replace function public.claim_shopify_webhook_delivery(
   p_shop_domain text,
   p_delivery_id text,
