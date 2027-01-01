@@ -18,6 +18,14 @@ test("Webhook registration reports per-topic failures without blocking unrelated
   assert.match(source, /for \(const topic of SHOPIFY_REQUIRED_WEBHOOK_TOPICS\)/);
 });
 
+test("Shopify order-only includeFields are not sent to lifecycle webhook topics", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../lib/shopify/webhooks.ts", import.meta.url), "utf8");
+  assert.match(source, /topic === "ORDERS_CREATE" \|\| topic === "ORDERS_UPDATED"[\s\S]*?includeFields:/);
+  assert.match(source, /includeFields:[\s\S]*?currency/);
+  assert.match(source, /: \{\}\s*\}/);
+});
+
 test("Webhook order payload allowlist excludes customer personal data", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../lib/shopify/webhooks.ts", import.meta.url), "utf8");
