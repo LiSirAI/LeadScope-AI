@@ -94,3 +94,16 @@ test("Shopify order sync enforces paid entitlement server-side before reading th
   assert.match(text, /code: "SHOPIFY_PAID_PLAN_REQUIRED"/);
   assert.match(text, /billing\?\.status === "active"/);
 });
+
+test("Public lead capture rejects null and array JSON bodies without throwing", async () => {
+  const text = await source("../app/api/leads/route.ts");
+  assert.match(text, /body = JSON\.parse\(rawBody\)[\s\S]*?if \(!body \|\| Array\.isArray\(body\) \|\| typeof body !== "object"\)/);
+});
+
+test("Shopify webhook rejects non-object JSON payloads after signature verification", async () => {
+  const text = await source("../app/api/shopify/webhooks/route.ts");
+  const verification = text.indexOf("verifyShopifyWebhook(rawBody, hmac, secret)");
+  const parse = text.indexOf("payload = JSON.parse(rawBody)");
+  const guard = text.indexOf("if (!payload || Array.isArray(payload) || typeof payload !== \"object\")");
+  assert.ok(verification >= 0 && parse > verification && guard > parse);
+});
