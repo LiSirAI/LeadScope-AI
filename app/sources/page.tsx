@@ -60,7 +60,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
   let stores: WebsiteStore[] = [];
   let tenantError: string | null = null;
   let storeError: string | null = null;
-  let shopifyConnections: Array<{ shop_domain: string; tenant_id: string; status: string; last_order_sync_at: string | null; plan_key?: string; billing_status?: string }> = [];
+  let shopifyConnections: Array<{ shop_domain: string; tenant_id: string; status: string; last_order_sync_at: string | null; plan_key?: string; sync_plan_key?: string; billing_status?: string }> = [];
 
   if (tenantIds.length > 0) {
     const { data: tenantData, error: tenantQueryError } = await supabase
@@ -99,13 +99,22 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
           .in("tenant_id", tenantIds).order("created_at", { ascending: false });
         const { data: billingRows } = await supabase.from("shopify_billing_subscriptions")
           .select("shop_domain,plan_key,status").in("tenant_id", tenantIds);
+        const { data: workspaceBillingRows } = await supabase.from("workspace_subscriptions")
+          .select("tenant_id,plan_key,status").in("tenant_id", tenantIds);
         const billingByShop = new Map((billingRows ?? []).map((row) => [row.shop_domain, row]));
+        const workspaceBillingByTenant = new Map((workspaceBillingRows ?? []).map((row) => [row.tenant_id, row]));
         shopifyConnections = (connectedRows ?? []).map((shop) => {
           const billing = billingByShop.get(shop.shop_domain);
-          const activePlan = billing?.status === "active" ? billing.plan_key : "free";
+          const workspaceBilling = workspaceBillingByTenant.get(shop.tenant_id);
+          const activePlan = billing?.status === "active" ? billing.plan_key || "free" : "free";
+          const workspacePlan = ["active", "trialing"].includes(workspaceBilling?.status || "") &&
+            ["starter", "growth", "scale"].includes(workspaceBilling?.plan_key || "")
+            ? workspaceBilling?.plan_key || "free"
+            : "free";
           return {
             ...shop,
-            plan_key: activePlan || "free",
+            plan_key: activePlan,
+            sync_plan_key: billing?.status === "active" ? activePlan : workspacePlan,
             billing_status: billing?.status || "not subscribed"
           };
         });
@@ -149,7 +158,7 @@ export default async function WebsiteSources({ searchParams }: SourcesProps) {
             <label>{translate(locale,"shopifyDomain")}<input name="shop" required pattern="[a-zA-Z0-9][a-zA-Z0-9-]*[.]myshopify[.]com" placeholder="your-store.myshopify.com"/></label>
             <button className="primary" type="submit" disabled={!shopifyConfigured}>{translate(locale,"connectShopifyButton")} ↗</button>
           </form>
-          {!!shopifyConnections.length && <div className="source-section"><h3>{translate(locale,"connectedShopifyStores")}</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">{translate(locale,"lastOrderSync")}: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : translate(locale,"waitingFirstWebhook")}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} locale={locale} canSyncOrders={shop.plan_key !== "free"}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(shopifyAppHandleConfigured && serviceRoleConfigured)} partnerConfigured={shopifyPartnerConfigured} locale={locale}/></article>)}</div>}
+          {!!shopifyConnections.length && <div className="source-section"><h3>{translate(locale,"connectedShopifyStores")}</h3>{shopifyConnections.map((shop) => <article className="lead-card" key={shop.shop_domain}><div className="section-heading"><strong>{shop.shop_domain}</strong><span className="status-pill">{shop.status}</span></div><p className="fineprint">{translate(locale,"lastOrderSync")}: {shop.last_order_sync_at ? new Date(shop.last_order_sync_at).toLocaleString() : translate(locale,"waitingFirstWebhook")}</p><ShopifySync workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} locale={locale} canSyncOrders={shop.sync_plan_key !== "free"}/><ShopifyBillingActions workspaceId={shop.tenant_id} shopDomain={shop.shop_domain} currentPlan={shop.plan_key || "free"} status={shop.billing_status || "not subscribed"} pricingConfigured={Boolean(shopifyAppHandleConfigured && serviceRoleConfigured)} partnerConfigured={shopifyPartnerConfigured} locale={locale}/></article>)}</div>}
           <p className="fineprint">{translate(locale,"shopifySetupFineprint")}</p>
         </section>
 
