@@ -10,6 +10,11 @@ test("quota-blocked Shopify webhook deliveries can be reclaimed after a plan upg
   assert.match(migration, /grant execute on function public\.claim_shopify_webhook_delivery\(text,text,text\) to service_role/);
 });
 
+test("legacy ignored order receipts without error codes are backfilled for recovery", async () => {
+  const migration = await readFile(new URL("../supabase/migrations/20270101143000_retry_quota_blocked_shopify_webhooks.sql", import.meta.url), "utf8");
+  assert.match(migration, /update public\\.shopify_webhook_events[\\s\\S]*processing_status = 'ignored'[\\s\\S]*processing_error_code is null[\\s\\S]*topic in \\('orders\\/create', 'orders\\/updated'\\)/);
+});
+
 test("non-quota ignored deliveries remain terminal and active claims retain the five-minute lease", async () => {
   const migration = await readFile(new URL("../supabase/migrations/20270101143000_retry_quota_blocked_shopify_webhooks.sql", import.meta.url), "utf8");
   assert.match(migration, /v_status = 'ignored' and v_error_code is distinct from 'quota_limit_reached'/);
