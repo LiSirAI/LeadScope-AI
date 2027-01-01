@@ -64,8 +64,11 @@ export default function MarketingContentStudio({ workspaceId, language, labels }
           platforms: Array.isArray(item.brief?.platforms) ? item.brief.platforms.filter((v): v is string => typeof v === "string") : []
         }));
         if (!cancelled) {
-          const cloudIds = new Set(cloud.map((draft) => draft.id));
-          setSavedDrafts([...cloud, ...local.filter((draft) => !cloudIds.has(draft.id))].slice(0, 10));
+          // Local fallback entries may be newer edits of an existing cloud draft
+          // after a transient save failure. Prefer the local copy until a later
+          // successful cloud save removes it from local storage.
+          const localIds = new Set(local.map((draft) => draft.id));
+          setSavedDrafts([...local, ...cloud.filter((draft) => !localIds.has(draft.id))].slice(0, 10));
         }
       } catch {
         if (!cancelled) setSavedDrafts(local);
