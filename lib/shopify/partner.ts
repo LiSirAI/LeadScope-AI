@@ -27,7 +27,7 @@ export function mapShopifyPlan(items: ActiveShopifyAppSubscription["items"]): "f
 }
 
 export function shopifyPlanHandle(items: ActiveShopifyAppSubscription["items"]): string | null {
-  const handles = Object.values(getPlanHandles());
+  const handles = Object.values(getPlanHandles()).filter(Boolean);
   return items.find((item) => handles.includes(item.handle))?.handle || items[0]?.handle || null;
 }
 
@@ -35,8 +35,8 @@ export async function fetchShopifyAppPricingSubscription(shopId: string): Promis
   const partnerId = getRuntimeSecret("SHOPIFY_PARTNER_ID") || "";
   const token = getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN") || "";
   const appId = getRuntimeSecret("SHOPIFY_APP_GID") || "";
-  const version = getRuntimeSecret("SHOPIFY_PARTNER_API_VERSION") || "2026-10";
-  if (!/^\d+$/.test(partnerId) || !token || !/^gid:\/\/shopify\/App\//.test(appId) || !/^gid:\/\/shopify\/Shop\//.test(shopId)) {
+  const version = getRuntimeSecret("SHOPIFY_PARTNER_API_VERSION") || "";
+  if (!/^\d+$/.test(partnerId) || !token || !/^gid:\/\/shopify\/App\//.test(appId) || !/^gid:\/\/shopify\/Shop\//.test(shopId) || !/^\d{4}-\d{2}$/.test(version)) {
     throw new Error("Shopify Partner API credentials are not configured.");
   }
 
