@@ -6,7 +6,7 @@ import { createCampaign } from "@/app/actions";
 type Store = { id: string; name: string };
 type Labels = {
   title: string; intro: string; store: string; name: string; key: string;
-  destination: string; source: string; medium: string; copy: string;
+  destination: string; source: string; medium: string; contentVariant: string; contentVariantPlaceholder: string; keywordSegment: string; keywordPlaceholder: string; copied: string; copy: string;
   create: string; noStores: string; invalidUrl: string;
 };
 
@@ -85,13 +85,13 @@ export default function CampaignBuilder({ tenantId, stores, labels }: { tenantId
           <label>{labels.medium}<input value={medium} onChange={(event) => setMedium(event.target.value)} maxLength={80} required /></label>
         </div>
         <div className="growth-campaign-fields">
-          <label>Content variation (optional)<input value={contentVariant} onChange={(event) => setContentVariant(event.target.value)} maxLength={100} placeholder="hero-banner, creator-video, email-cta" /></label>
-          <label>Keyword / audience segment (optional)<input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} placeholder="running-shoes, returning-customers" /></label>
+          <label>{labels.contentVariant}<input value={contentVariant} onChange={(event) => setContentVariant(event.target.value)} maxLength={100} placeholder={labels.contentVariantPlaceholder} /></label>
+          <label>{labels.keywordSegment}<input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} placeholder={labels.keywordPlaceholder} /></label>
         </div>
         <div className="growth-link-preview">
           <span className="metric-label">UTM LINK PREVIEW</span>
           <p>{generatedUrl || labels.invalidUrl}</p>
-          <button type="button" className="ghost-button" disabled={!generatedUrl} onClick={copyLink}>{copied ? "Copied" : labels.copy}</button>
+          <button type="button" className="ghost-button" disabled={!generatedUrl} onClick={copyLink}>{copied ? labels.copied : labels.copy}</button>
         </div>
         <button className="primary" type="submit">{labels.create} ↗</button>
       </form>

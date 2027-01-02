@@ -171,15 +171,15 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
         <p className="eyebrow">LEADSCOPE AI · GROWTH CENTER</p>
         <h1>{translate(locale, "growthTitle")}</h1>
         <p className="muted">{translate(locale, "growthIntro")}</p>
-        {tenants.length > 1 && <form method="get" className="workspace-filter"><label htmlFor="growth-workspace">{translate(locale, "workspace")}</label><select id="growth-workspace" name="workspace" defaultValue={tenantId}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select><button type="submit" className="ghost-button">Open workspace</button></form>}
+        {tenants.length > 1 && <form method="get" className="workspace-filter"><label htmlFor="growth-workspace">{translate(locale, "workspace")}</label><select id="growth-workspace" name="workspace" defaultValue={tenantId}>{tenants.map((tenant) => <option key={tenant.id} value={tenant.id}>{tenant.name}</option>)}</select><button type="submit" className="ghost-button">{translate(locale, "openWorkspace")}</button></form>}
         {dataError && <p className="notice error">{dataError.message}</p>}
         {params.campaign_created && <p className="notice success">{translate(locale, "campaignCreated")}</p>}
         {params.error && <p className="notice error">{params.error}</p>}
         <div className="metrics-grid growth-metrics">
-          <article className="metric-card"><span className="metric-label">{translate(locale, "sessions")}</span><strong className="metric-value">{dataError ? "—" : sessions.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
-          <article className="metric-card"><span className="metric-label">{translate(locale, "leads")}</span><strong className="metric-value">{dataError ? "—" : leads.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
-          <article className="metric-card"><span className="metric-label">{translate(locale, "shopifyOrders")}</span><strong className="metric-value">{dataError ? "—" : orders.toLocaleString()}</strong><span className="metric-note">Last 14 days</span></article>
-          <article className="metric-card"><span className="metric-label">{translate(locale, "paidShopifyValue")}</span><strong className="metric-value growth-revenue">{dataError ? "—" : revenueLabel}</strong><span className="metric-note">Paid orders in synced data</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "sessions")}</span><strong className="metric-value">{dataError ? "—" : sessions.toLocaleString()}</strong><span className="metric-note">{translate(locale, "last14Days")}</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "leads")}</span><strong className="metric-value">{dataError ? "—" : leads.toLocaleString()}</strong><span className="metric-note">{translate(locale, "last14Days")}</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "shopifyOrders")}</span><strong className="metric-value">{dataError ? "—" : orders.toLocaleString()}</strong><span className="metric-note">{translate(locale, "last14Days")}</span></article>
+          <article className="metric-card"><span className="metric-label">{translate(locale, "paidShopifyValue")}</span><strong className="metric-value growth-revenue">{dataError ? "—" : revenueLabel}</strong><span className="metric-note">{translate(locale, "paidOrdersSynced")}</span></article>
         </div>
         <section className="analytics-panel growth-campaign-performance">
           <div className="section-heading"><div><h2>{translate(locale, "campaignPerformanceTitle")}</h2><p className="muted">{translate(locale, "campaignPerformanceIntro")}</p></div></div>
@@ -202,7 +202,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           <div className="growth-recommendations">
             {recommendations.map((item, index) => (
               <article className="analytics-panel growth-card" key={item.title}>
-                <div className="growth-card-top"><span className={item.priority === "high" ? "growth-priority high" : "growth-priority"}>{item.priority === "high" ? translate(locale, "highPriority") : translate(locale, "mediumPriority")}</span><span className="fineprint">ACTION {index + 1}</span></div>
+                <div className="growth-card-top"><span className={item.priority === "high" ? "growth-priority high" : "growth-priority"}>{item.priority === "high" ? translate(locale, "highPriority") : translate(locale, "mediumPriority")}</span><span className="fineprint">{translate(locale, "actionNumber")} {index + 1}</span></div>
                 <h2>{item.title}</h2><p className="growth-evidence">{item.evidence}</p><p className="muted">{item.action}</p>
                 <Link className="action-link" href={item.href}>{item.linkLabel} ↗</Link>
               </article>
@@ -218,6 +218,11 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           destination: translate(locale, "campaignDestination"),
           source: translate(locale, "campaignSource"),
           medium: translate(locale, "campaignMedium"),
+          contentVariant: translate(locale, "campaignContentVariant"),
+          contentVariantPlaceholder: translate(locale, "campaignContentVariantPlaceholder"),
+          keywordSegment: translate(locale, "campaignKeywordSegment"),
+          keywordPlaceholder: translate(locale, "campaignKeywordPlaceholder"),
+          copied: translate(locale, "campaignCopied"),
           copy: translate(locale, "campaignCopy"),
           create: translate(locale, "campaignCreate"),
           noStores: translate(locale, "campaignNoStores"),
