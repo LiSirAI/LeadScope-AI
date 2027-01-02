@@ -6,7 +6,7 @@ import { createCampaign } from "@/app/actions";
 type Store = { id: string; name: string };
 type Labels = {
   title: string; intro: string; store: string; name: string; key: string;
-  destination: string; source: string; medium: string; contentVariant: string; contentVariantPlaceholder: string; keywordSegment: string; keywordPlaceholder: string; copied: string; copy: string;
+  destination: string; source: string; medium: string; contentVariant: string; contentVariantPlaceholder: string; keywordSegment: string; keywordPlaceholder: string; copied: string; preview: string; copy: string;
   create: string; noStores: string; invalidUrl: string;
 };
 
@@ -89,7 +89,7 @@ export default function CampaignBuilder({ tenantId, stores, labels }: { tenantId
           <label>{labels.keywordSegment}<input value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} placeholder={labels.keywordPlaceholder} /></label>
         </div>
         <div className="growth-link-preview">
-          <span className="metric-label">UTM LINK PREVIEW</span>
+          <span className="metric-label">{labels.preview}</span>
           <p>{generatedUrl || labels.invalidUrl}</p>
           <button type="button" className="ghost-button" disabled={!generatedUrl} onClick={copyLink}>{copied ? labels.copied : labels.copy}</button>
         </div>
