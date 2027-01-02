@@ -21,3 +21,9 @@ test("AI provider network, HTTP and response-shape failures all attempt usage re
   assert.match(providerSection, /if \(!response\.ok\)[\s\S]*?refundUsage\(\)/);
   assert.match(providerSection, /if \(!content\)[\s\S]*?refundUsage\(\)/);
 });
+
+test("AI marketing API rejects unsupported languages instead of silently generating English", async () => {
+  const source = await readFile(new URL("../app/api/ai/marketing-content/route.ts", import.meta.url), "utf8");
+  assert.match(source, /const languageValid = body\.language === undefined \|\| body\.language === "en" \|\| body\.language === "de" \|\| body\.language === "zh"/);
+  assert.match(source, /!languageValid/);
+});
