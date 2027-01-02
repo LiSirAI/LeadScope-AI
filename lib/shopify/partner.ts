@@ -21,7 +21,7 @@ function getPlanHandles() {
 export function mapShopifyPlan(items: ActiveShopifyAppSubscription["items"]): "free" | "starter" | "growth" | "scale" {
   const planHandles = getPlanHandles();
   for (const [plan, handle] of Object.entries(planHandles) as Array<[keyof typeof planHandles, string]>) {
-    if (items.some((item) => item.handle === handle)) return plan;
+    if (handle && items.some((item) => item.handle === handle)) return plan;
   }
   return "free";
 }
