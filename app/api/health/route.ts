@@ -31,7 +31,7 @@ export async function GET() {
   const shopifyPartnerApiTokenConfigured = Boolean(getRuntimeSecret("SHOPIFY_PARTNER_API_TOKEN"));
   const shopifyAppGidConfigured = /^gid:\/\/shopify\/App\//.test(getRuntimeSecret("SHOPIFY_APP_GID") || "");
   const shopifyAppHandleConfigured = /^[a-z0-9-]{2,100}$/.test(getRuntimeSecret("SHOPIFY_APP_HANDLE") || "");
-  const shopifyPartnerApiVersionConfigured = /^\\d{4}-\\d{2}$/.test(getRuntimeSecret("SHOPIFY_PARTNER_API_VERSION") || "");
+  const shopifyPartnerApiVersionConfigured = /^\d{4}-\d{2}$/.test(getRuntimeSecret("SHOPIFY_PARTNER_API_VERSION") || "");
   const shopifyStarterPlanHandleConfigured = /^[a-z0-9][a-z0-9_-]{1,99}$/.test(getRuntimeSecret("SHOPIFY_PLAN_HANDLE_STARTER") || "");
   const shopifyGrowthPlanHandleConfigured = /^[a-z0-9][a-z0-9_-]{1,99}$/.test(getRuntimeSecret("SHOPIFY_PLAN_HANDLE_GROWTH") || "");
   const shopifyScalePlanHandleConfigured = /^[a-z0-9][a-z0-9_-]{1,99}$/.test(getRuntimeSecret("SHOPIFY_PLAN_HANDLE_SCALE") || "");
