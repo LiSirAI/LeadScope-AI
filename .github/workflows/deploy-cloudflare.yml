@@ -273,7 +273,7 @@ jobs:
             }
             console.log(health.checks[key] ? "Worker configuration present: " + key : "::warning::Worker configuration missing: " + key);
           }
-          for (const key of ["turnstileSecretConfigured", "shopifyPartnerIdConfigured", "shopifyPartnerApiTokenConfigured", "shopifyAppGidConfigured", "shopifyAppHandleConfigured"]) {
+          for (const key of ["turnstileSecretConfigured", "shopifyPartnerIdConfigured", "shopifyPartnerApiTokenConfigured", "shopifyAppGidConfigured", "shopifyAppHandleConfigured", "shopifyPartnerApiVersionConfigured", "shopifyStarterPlanHandleConfigured", "shopifyGrowthPlanHandleConfigured", "shopifyScalePlanHandleConfigured"]) {
             if (health.checks?.[key] !== true) {
               console.log("::warning::Feature configuration missing: " + key + "; the related production feature may remain unavailable.");
             } else {
