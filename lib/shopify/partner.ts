@@ -12,9 +12,9 @@ export type ActiveShopifyAppSubscription = {
 
 function getPlanHandles() {
   return {
-    starter: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_STARTER") || "starter",
-    growth: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_GROWTH") || "growth",
-    scale: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_SCALE") || "scale"
+    starter: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_STARTER") || "",
+    growth: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_GROWTH") || "",
+    scale: getRuntimeSecret("SHOPIFY_PLAN_HANDLE_SCALE") || ""
   };
 }
 
