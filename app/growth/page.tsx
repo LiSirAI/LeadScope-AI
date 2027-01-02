@@ -223,6 +223,7 @@ export default async function GrowthPage({ searchParams }: GrowthProps) {
           keywordSegment: translate(locale, "campaignKeywordSegment"),
           keywordPlaceholder: translate(locale, "campaignKeywordPlaceholder"),
           copied: translate(locale, "campaignCopied"),
+          preview: translate(locale, "campaignPreview"),
           copy: translate(locale, "campaignCopy"),
           create: translate(locale, "campaignCreate"),
           noStores: translate(locale, "campaignNoStores"),
