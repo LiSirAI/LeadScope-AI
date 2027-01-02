@@ -159,17 +159,23 @@ export async function POST(request: NextRequest) {
     }, { status: 502 });
   }
 
-  let result: { choices?: Array<{ message?: { content?: string } }> };
+  let content = "";
   try {
-    result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const result: unknown = await response.json();
+    if (result && typeof result === "object" && !Array.isArray(result)) {
+      const choices = (result as { choices?: unknown }).choices;
+      if (Array.isArray(choices) && choices.length > 0 && choices[0] &&
+          typeof choices[0] === "object" && !Array.isArray(choices[0])) {
+        const message = (choices[0] as { message?: unknown }).message;
+        if (message && typeof message === "object" && !Array.isArray(message)) {
+          const rawContent = (message as { content?: unknown }).content;
+          if (typeof rawContent === "string") content = rawContent.trim();
+        }
+      }
+    }
   } catch {
-    const quotaRefunded = await refundUsage();
-    return NextResponse.json({
-      error: "The AI provider returned an unreadable response.",
-      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
-    }, { status: 502 });
+    // Invalid provider JSON and invalid response shapes share the safe refund path below.
   }
-  const content = result.choices?.[0]?.message?.content?.trim();
   if (!content) {
     const quotaRefunded = await refundUsage();
     return NextResponse.json({
