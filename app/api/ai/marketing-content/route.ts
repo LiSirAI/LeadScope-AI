@@ -42,9 +42,10 @@ export async function POST(request: NextRequest) {
   const allowedPlatforms = ["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"] as const;
   const platformsInputValid = body.platforms === undefined || (Array.isArray(body.platforms) && body.platforms.every((item) => typeof item === "string" && allowedPlatforms.includes(item as typeof allowedPlatforms[number])));
   const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms as string[])] : [...allowedPlatforms];
+  const languageValid = body.language === undefined || body.language === "en" || body.language === "de" || body.language === "zh";
   const language = body.language === "de" || body.language === "zh" ? body.language : "en";
 
-  if (!UUID.test(workspaceId) || !type || productName.length < 2 || productName.length > 120 ||
+  if (!UUID.test(workspaceId) || !type || !languageValid || productName.length < 2 || productName.length > 120 ||
       audience.length > 240 || features.length > 1200 || offer.length > 300 || tone.length > 80) {
     return NextResponse.json({ error: "Check the workspace, content type and input lengths." }, { status: 400 });
   }
