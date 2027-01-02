@@ -42,9 +42,10 @@ export async function POST(request: NextRequest) {
   const allowedPlatforms = ["Instagram", "TikTok", "Facebook", "Pinterest", "LinkedIn"] as const;
   const platformsInputValid = body.platforms === undefined || (Array.isArray(body.platforms) && body.platforms.every((item) => typeof item === "string" && allowedPlatforms.includes(item as typeof allowedPlatforms[number])));
   const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms as string[])] : [...allowedPlatforms];
+  const languageValid = body.language === undefined || body.language === "en" || body.language === "de" || body.language === "zh";
   const language = body.language === "de" || body.language === "zh" ? body.language : "en";
 
-  if (!UUID.test(workspaceId) || !type || productName.length < 2 || productName.length > 120 ||
+  if (!UUID.test(workspaceId) || !type || !languageValid || productName.length < 2 || productName.length > 120 ||
       audience.length > 240 || features.length > 1200 || offer.length > 300 || tone.length > 80) {
     return NextResponse.json({ error: "Check the workspace, content type and input lengths." }, { status: 400 });
   }
@@ -159,17 +160,23 @@ export async function POST(request: NextRequest) {
     }, { status: 502 });
   }
 
-  let result: { choices?: Array<{ message?: { content?: string } }> };
+  let content = "";
   try {
-    result = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
+    const result: unknown = await response.json();
+    if (result && typeof result === "object" && !Array.isArray(result)) {
+      const choices = (result as { choices?: unknown }).choices;
+      if (Array.isArray(choices) && choices.length > 0 && choices[0] &&
+          typeof choices[0] === "object" && !Array.isArray(choices[0])) {
+        const message = (choices[0] as { message?: unknown }).message;
+        if (message && typeof message === "object" && !Array.isArray(message)) {
+          const rawContent = (message as { content?: unknown }).content;
+          if (typeof rawContent === "string") content = rawContent.trim();
+        }
+      }
+    }
   } catch {
-    const quotaRefunded = await refundUsage();
-    return NextResponse.json({
-      error: "The AI provider returned an unreadable response.",
-      ...(quotaRefunded ? {} : { code: "AI_USAGE_REFUND_PENDING" })
-    }, { status: 502 });
+    // Invalid provider JSON and invalid response shapes share the safe refund path below.
   }
-  const content = result.choices?.[0]?.message?.content?.trim();
   if (!content) {
     const quotaRefunded = await refundUsage();
     return NextResponse.json({
